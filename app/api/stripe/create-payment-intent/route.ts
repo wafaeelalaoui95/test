@@ -2,7 +2,7 @@ import { hasTripDeparted } from '@/lib/trip-departure';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getStripe } from '@/lib/stripe/server';
-import { getServerClient } from '@/lib/supabase/server';
+import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { ensureCustomer, forgetCustomer } from '@/lib/stripe/customer';
 import { priceBreakdown } from '@/lib/utils';
 import { canSenderCounter, checkSenderOffer, roundEuros } from '@/lib/negotiation';
@@ -123,11 +123,24 @@ export async function POST(req: NextRequest) {
   } else {
     const { data: booking } = await supabase
       .from('booking_intents')
-      .select('id, sender_id, status, initiated_by, payment_status, proposed_price, original_price, price_pending_by, sender_countered, traveler_countered')
+      .select('id, sender_id, status, initiated_by, payment_status, proposed_price, original_price, price_pending_by, sender_countered, traveler_countered, traveler_trip_id')
       .eq('id', body.bookingIntentId)
       .maybeSingle();
     if (!booking) {
       return NextResponse.json({ error: 'Booking not found' }, { status: 404 });
+    }
+    // A traveller's offer rides on their trip: once that trip has left, the
+    // offer cannot be paid. Read with the admin client — a trip created to
+    // answer a request is private and the sender cannot see it.
+    if (booking.traveler_trip_id) {
+      const { data: offerTrip } = await getAdminClient()
+        .from('traveler_trips')
+        .select('status, departure_date, flight_time, departure_country, departure_city')
+        .eq('id', booking.traveler_trip_id)
+        .maybeSingle();
+      if (offerTrip && (offerTrip.status === 'cancelled' || hasTripDeparted(offerTrip))) {
+        return NextResponse.json({ error: 'trip_not_open' }, { status: 409 });
+      }
     }
     // Only the sender pays, and only for a proposal still waiting on them.
     if (booking.sender_id !== user.id) {

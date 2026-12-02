@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 import { offerWaitingReminderEmail } from '@/lib/email/templates';
 import { formatName } from '@/lib/utils';
+import { hasTripDeparted } from '@/lib/trip-departure';
 
 // =============================================================================
 // Offer reminders — "a traveller is waiting for your answer"
@@ -75,13 +76,33 @@ export async function findOfferReminders(admin: SupabaseClient, requestId?: stri
 
   const { data: intents } = await admin
     .from('booking_intents')
-    .select('shipping_request_id, status, initiated_by, traveler_user_id, created_at, price_pending_by')
+    .select('shipping_request_id, status, initiated_by, traveler_user_id, traveler_trip_id, created_at, price_pending_by')
     .in('shipping_request_id', requests.map((r) => r.id))
     .neq('status', 'cancelled');
 
+  // An offer is tied to the traveller's trip. Once that trip has left, the
+  // offer is dead: telling the sender "a traveller is waiting" would be false.
+  const tripIds = [...new Set((intents ?? []).map((i) => i.traveler_trip_id).filter(Boolean))];
+  const { data: trips } = tripIds.length
+    ? await admin
+        .from('traveler_trips')
+        .select('id, status, departure_date, flight_time, departure_country, departure_city')
+        .in('id', tripIds)
+    : { data: [] as any[] };
+  const deadTrip = new Set(
+    (trips ?? [])
+      .filter((t: any) => t.status === 'cancelled' || t.status === 'completed' || hasTripDeparted(t))
+      .map((t: any) => t.id)
+  );
+
   const out: OfferReminder[] = [];
   for (const request of requests) {
-    const mine = (intents ?? []).filter((i) => i.shipping_request_id === request.id);
+    const mine = (intents ?? []).filter(
+      (i) =>
+        i.shipping_request_id === request.id &&
+        // Only an unanswered offer dies with its trip; a booking under way stays.
+        !(i.status === 'pending' && i.traveler_trip_id && deadTrip.has(i.traveler_trip_id))
+    );
     // Waiting on the SENDER: a traveller's offer, or a traveller's counter to
     // the sender's price. Once the sender has countered (price_pending_by =
     // 'sender') it is the traveller's move, and that row counts as something
