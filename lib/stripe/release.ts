@@ -24,10 +24,13 @@ export type ReleasableBooking = {
   transfer_id: string | null;
   transfer_amount: number | null;
   refunded_amount: number | null;
+  // Unused item budget already given back at delivery (« Achète-le pour
+  // moi », lib/stripe/payout.ts). Counts as refunded for what is left.
+  purchase_refund_cents?: number | null;
 };
 
 export const RELEASE_COLUMNS =
-  'id, payment_intent_id, payment_status, payment_amount, transfer_id, transfer_amount, refunded_amount';
+  'id, payment_intent_id, payment_status, payment_amount, transfer_id, transfer_amount, refunded_amount, purchase_refund_cents';
 
 export type ReleaseResult =
   /** No payment ever existed, or it was already voided/refunded. */
@@ -115,7 +118,8 @@ export async function refundBooking(
   }
 
   const alreadyRefunded = booking.refunded_amount ?? 0;
-  const remaining = booking.payment_amount - alreadyRefunded;
+  const remaining =
+    booking.payment_amount - alreadyRefunded - (booking.purchase_refund_cents ?? 0);
   if (remaining <= 0) {
     return { kind: 'nothing_owed', detail: 'already_refunded' };
   }
@@ -163,7 +167,8 @@ export async function refundBooking(
     );
 
     const total = alreadyRefunded + amount;
-    const fullyRefunded = total >= booking.payment_amount;
+    const fullyRefunded =
+      total + (booking.purchase_refund_cents ?? 0) >= booking.payment_amount;
 
     const { error } = await getAdminClient()
       .from('booking_intents')

@@ -479,6 +479,8 @@ export type MatchingRequest = {
   // Optional photo the sender attached — shown on /voyager, where a traveler
   // decides whether to take the parcel on.
   photo_url?: string | null;
+  // « Achète-le pour moi » (lib/purchase.ts)
+  purchase_budget_eur?: number | null;
   created_at: string;
   user: {
     id: string;
@@ -501,7 +503,7 @@ export async function listMatchingRequestsForTrip(
   let query = supabase
     .from('shipping_requests')
     .select(
-      'id, user_id, pickup_city, destination_city, desired_delivery_date, budget, item_category, item_description, photo_url, created_at'
+      'id, user_id, pickup_city, destination_city, desired_delivery_date, budget, item_category, item_description, photo_url, purchase_budget_eur, created_at'
     )
     .in('pickup_city', departureCities.filter(Boolean))
     .in('destination_city', arrivalCities.filter(Boolean))
@@ -1112,6 +1114,15 @@ export type BookingIntentRow = {
   transferred_at?: string | null;
   refunded_amount?: number | null;
   refunded_at?: string | null;
+  // « Achète-le pour moi » (lib/purchase.ts). Copied from the request by a
+  // trigger on insert; server-owned afterwards.
+  purchase_budget_eur?: number | null;
+  purchase_item_link?: string | null;
+  purchase_paid_eur?: number | null;
+  purchase_receipt_url?: string | null;
+  purchase_reported_at?: string | null;
+  purchase_refund_cents?: number | null;
+  purchase_refunded_at?: string | null;
 };
 
 export async function listIncomingBookingIntents(

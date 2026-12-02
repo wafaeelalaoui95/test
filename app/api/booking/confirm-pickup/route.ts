@@ -52,12 +52,17 @@ export async function POST(req: NextRequest) {
   const { data: intent } = await supabase
     .from('booking_intents')
     .select(
-      'id, pickup_code, sender_id, pickup_confirmed_at, delivery_code, traveler_user_id, pickup_city, destination_city'
+      'id, pickup_code, sender_id, pickup_confirmed_at, delivery_code, traveler_user_id, pickup_city, destination_city, purchase_budget_eur'
     )
     .eq('id', body.bookingId)
     .maybeSingle();
   if (!intent) {
     return NextResponse.json({ ok: false, reason: 'unknown' }, { status: 404 });
+  }
+  // « Achète-le pour moi »: nothing is handed over by the sender — the step is
+  // recorded by the traveller declaring the purchase (/api/booking/report-purchase).
+  if (Number(intent.purchase_budget_eur ?? 0) > 0) {
+    return NextResponse.json({ ok: false, reason: 'unknown' }, { status: 409 });
   }
 
   // Only the sender (the party handing the parcel over) may confirm the

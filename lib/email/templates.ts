@@ -439,6 +439,73 @@ export function pickupConfirmedSenderEmail(input: {
 }
 
 // =============================================================================
+// 3b. « Achète-le pour moi » — the traveller has bought the item
+// =============================================================================
+// Plays the role of the pickup email for a purchase: there is no handover with
+// the sender, so the delivery code is released when the purchase is declared.
+export function purchaseReportedSenderEmail(input: {
+  senderFirstName: string | null;
+  travelerFirstName: string | null;
+  itemTitle: string | null;
+  destinationCity: string;
+  paidEur: number;
+  budgetEur: number;
+  code: string;
+}) {
+  const hello = greet(input.senderFirstName);
+  const travelerName = input.travelerFirstName || 'Le voyageur';
+  const toTraveler = input.travelerFirstName ? `à ${input.travelerFirstName}` : 'au voyageur';
+  const item = input.itemTitle || 'votre objet';
+  const url = `${BASE_URL}/me`;
+  const eur = (v: number) => `${v.toFixed(2).replace('.', ',')} €`;
+  const change = Math.max(0, Math.round((input.budgetEur - input.paidEur) * 100) / 100);
+  const changeLine =
+    change > 0
+      ? `Les ${eur(change)} restants de votre budget vous seront remboursés à la livraison.`
+      : 'Le prix correspond à votre budget.';
+
+  const content = `
+    <p style="margin:0 0 8px;font-size:13px;color:${BRAND.mint};font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">Objet acheté</p>
+    <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;color:${BRAND.ink};letter-spacing:-0.01em;line-height:1.3;">
+      ${travelerName} a acheté ${item}
+    </h1>
+    <p style="margin:0 0 24px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      ${hello}<br>
+      Prix payé : <strong>${eur(input.paidEur)}</strong> (ticket de caisse visible sur Jibly). ${changeLine}
+    </p>
+    <p style="margin:0 0 24px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      Voici votre <strong>code de livraison</strong>. Il sera donné ${toTraveler} à ${input.destinationCity}, une fois l’objet effectivement réceptionné. C’est ce qui enregistre la livraison. Si quelqu’un d’autre le réceptionne, envoyez-lui ce code.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${BRAND.lavenderLight};border-radius:12px;margin-bottom:24px;">
+      <tr>
+        <td style="padding:24px 20px;text-align:center;">
+          <p style="margin:0 0 8px;font-size:12px;color:${BRAND.inkSoft};letter-spacing:0.08em;text-transform:uppercase;font-weight:600;">Code de livraison</p>
+          <p style="margin:0;font-size:36px;font-weight:700;color:${BRAND.ink};letter-spacing:0.2em;font-family:'SF Mono',Monaco,Consolas,monospace;">${input.code}</p>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0 0 24px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      Ne le donnez qu’une fois l’objet en main. Le donner trop tôt enregistre une livraison qui n’a pas eu lieu.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+      <tr>
+        <td style="background:${BRAND.ink};border-radius:999px;">
+          <a href="${url}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
+            Voir le ticket
+          </a>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  return {
+    subject: `Objet acheté · ${eur(input.paidEur)} · code de livraison ${input.code}`,
+    html: wrapHtml(content, `${travelerName} a acheté ${item} : voici votre code de livraison`),
+    text: `${hello}\n\n${travelerName} a acheté ${item}. Prix payé : ${eur(input.paidEur)}. ${changeLine}\n\nVotre code de livraison : ${input.code}\nIl sera donné ${toTraveler} à ${input.destinationCity}, une fois l’objet effectivement réceptionné.\n\nNe le donnez qu’une fois l’objet en main. Le donner trop tôt enregistre une livraison qui n’a pas eu lieu.\n\nVoir le ticket : ${url}\n\n— L’équipe Jibly`,
+  };
+}
+
+// =============================================================================
 // 4. Traveller receives confirmation + their handover code
 // =============================================================================
 // Triggered alongside #3. Carries the PICKUP code — the one the traveller

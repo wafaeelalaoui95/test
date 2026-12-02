@@ -15,6 +15,7 @@ import type { WalletTransaction } from '@/lib/supabase/queries';
 import { formatEuros, formatShortDate, displayName, nameInitial, travelerNetFromTotal } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/context';
 import type { Locale } from '@/lib/i18n/translations';
+import { travelerOwedEuros } from '@/lib/purchase';
 import { cityDisplayName } from '@/lib/countries';
 
 // Copy for the parts this page rewrote. Kept local rather than added to
@@ -111,7 +112,8 @@ export default function WalletPageClient({
 
   const netEuros = (rows: WalletTransaction[]) =>
     rows.reduce(
-      (s, r) => s + travelerNetFromTotal((r.payment_amount ?? 0) / 100),
+      // Service share + reimbursed item price (« Achète-le pour moi »).
+      (s, r) => s + travelerOwedEuros(r),
       0
     );
 
@@ -285,7 +287,7 @@ function TxRow({
   const netEuros =
     tx.transfer_amount != null
       ? tx.transfer_amount / 100
-      : travelerNetFromTotal((tx.payment_amount ?? 0) / 100);
+      : travelerOwedEuros(tx);
 
   const statusStyle =
     kind === 'captured'

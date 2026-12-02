@@ -1,5 +1,6 @@
 import type Stripe from 'stripe';
 import { priceBreakdown } from '@/lib/utils';
+import { bookingPurchaseChargeCents } from '@/lib/purchase';
 
 /**
  * Does this PaymentIntent belong to this booking, at the right price?
@@ -36,10 +37,13 @@ export async function paymentIntentMismatch(
     if (md.offer === 'sender') {
       const { data: row } = await supabase
         .from('booking_intents')
-        .select('proposed_price')
+        .select('proposed_price, purchase_budget_eur')
         .eq('id', booking.id)
         .maybeSingle();
-      if (!row || Math.round(Number(row.proposed_price) * 100) !== pi.amount) {
+      if (
+        !row ||
+        Math.round(Number(row.proposed_price) * 100) + bookingPurchaseChargeCents(row) !== pi.amount
+      ) {
         return 'offer amount does not match the booking price';
       }
     }

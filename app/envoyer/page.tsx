@@ -25,6 +25,8 @@ import { StripePaymentForm } from '@/components/StripePaymentForm';
 import { useIdentityGate } from '@/components/IdentityGate';
 import { ParcelPhotoInput } from '@/components/ParcelPhotoInput';
 import { ParcelSizeValue } from '@/components/ParcelSizeValue';
+import { PurchaseOption, PurchaseBreakdownRows, parsePurchaseBudget } from '@/components/PurchaseOption';
+import { checkPurchaseBudget, purchaseChargeCents } from '@/lib/purchase';
 import {
   ITEM_CATEGORIES,
   FORBIDDEN_CATEGORIES,
@@ -112,6 +114,14 @@ export default function EnvoyerPage() {
   const [recipientSelf, setRecipientSelf] = useState(true);
   const [recipientName, setRecipientName] = useState('');
   const [budget, setBudget] = useState(30);
+  // « Achète-le pour moi » (lib/purchase.ts)
+  const [buyForMe, setBuyForMe] = useState(false);
+  const [purchaseBudget, setPurchaseBudget] = useState('');
+  const [purchaseLink, setPurchaseLink] = useState('');
+  const purchaseBudgetEur = buyForMe ? parsePurchaseBudget(purchaseBudget) : NaN;
+  const purchaseExtra = checkPurchaseBudget(purchaseBudgetEur)
+    ? purchaseChargeCents(purchaseBudgetEur) / 100
+    : 0;
   const [terms, setTerms] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -191,6 +201,9 @@ export default function EnvoyerPage() {
       setRecipientSelf(d.recipientSelf ?? true);
       setRecipientName(d.recipientName ?? '');
       setBudget(d.budget ?? 30);
+      setBuyForMe(d.buyForMe ?? false);
+      setPurchaseBudget(d.purchaseBudget ?? '');
+      setPurchaseLink(d.purchaseLink ?? '');
       setTerms(d.terms ?? false);
     }
 
@@ -227,13 +240,15 @@ export default function EnvoyerPage() {
           mode, step, fromCity, fromCountry, toCity, toCountry, date,
           category, itemTitle, description, photoUrl, size, declaredValue,
           recipientSelf, recipientName, budget, terms,
+          buyForMe, purchaseBudget, purchaseLink,
         })
       );
     } catch {
       /* ignore quota / private-mode errors */
     }
   }, [draftRestored, mode, step, fromCity, fromCountry, toCity, toCountry, date,
-      category, itemTitle, description, size, declaredValue, recipientSelf, recipientName, budget, terms]);
+      category, itemTitle, description, size, declaredValue, recipientSelf, recipientName, budget, terms,
+      buyForMe, purchaseBudget, purchaseLink]);
 
   // ---- WIZARD canNext (public mode only) ----
   const canNext = () => {
@@ -254,6 +269,7 @@ export default function EnvoyerPage() {
       if (isVagueDescription(itemTitle)) return false;
       // If a third party collects, their name is required.
       if (!recipientSelf && !recipientName.trim()) return false;
+      if (buyForMe && !checkPurchaseBudget(purchaseBudgetEur)) return false;
       return true;
     }
     if (step === 2) return budget > 0;
@@ -300,6 +316,14 @@ export default function EnvoyerPage() {
         photo_url: photoUrl,
         terms_agreed_at: new Date().toISOString(),
         status: 'pending',
+        // Only sent for a purchase, so ordinary requests never depend on the
+        // 2026-12-02-buy-for-me.sql columns.
+        ...(buyForMe && checkPurchaseBudget(purchaseBudgetEur)
+          ? {
+              purchase_budget_eur: purchaseBudgetEur,
+              purchase_item_link: purchaseLink.trim() ? purchaseLink.trim().slice(0, 300) : null,
+            }
+          : {}),
       });
       // Request published — clear the saved draft so it doesn't resurface.
       try { window.localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
@@ -763,6 +787,15 @@ export default function EnvoyerPage() {
                     onValue={setDeclaredValue}
                   />
 
+                  <PurchaseOption
+                    enabled={buyForMe}
+                    onEnabled={setBuyForMe}
+                    budget={purchaseBudget}
+                    onBudget={setPurchaseBudget}
+                    link={purchaseLink}
+                    onLink={setPurchaseLink}
+                  />
+
                   {detectRiskKeywords(`${itemTitle} ${description}`).length > 0 && (
                     <div className="bg-butter-50 border border-butter-200 rounded-2xl p-4">
                       <p className="text-[13px] text-ink-600 leading-relaxed flex items-start gap-2">
@@ -853,10 +886,16 @@ export default function EnvoyerPage() {
                         <span>{t.prof_jibly_protection_fee}</span>
                         <span className="num-display">{formatEuros(priceBreakdown(budget).fees)}</span>
                       </div>
+                      {buyForMe && <PurchaseBreakdownRows budgetEur={purchaseBudgetEur} />}
                       <div className="flex justify-between text-[14px] font-semibold text-ink-900 pt-1.5 border-t border-ink-100">
                         <span>{t.send_you_pay}</span>
-                        <span className="num-display">{formatEuros(priceBreakdown(budget).total)}</span>
+                        <span className="num-display">
+                          {formatEuros(Math.round((priceBreakdown(budget).total + purchaseExtra) * 100) / 100)}
+                        </span>
                       </div>
+                      {purchaseExtra > 0 && (
+                        <p className="text-[12px] text-ink-400 pt-1">{t.buy_unused_refunded}</p>
+                      )}
                     </div>
                     {/* A warning, not a gate: a sender who wants to try at 10 €
                         still publishes. The old "above 80 €" note is gone — the
@@ -881,6 +920,9 @@ export default function EnvoyerPage() {
                     <Row label={t.send_recap_item} value={category ? t[ITEM_CATEGORIES.find(c => c.value === category)!.labelKey] : '-'} />
                     <Row label={t.send_recipient_label} value={recipientSelf ? t.send_recipient_me : recipientName.trim() || t.send_recipient_other} />
                     <Row label={t.send_recap_budget} value={`${budget}${t.common_eur}`} />
+                    {purchaseExtra > 0 && (
+                      <Row label={t.buy_toggle_title} value={formatEuros(purchaseBudgetEur)} />
+                    )}
                   </div>
 
               <Checkbox

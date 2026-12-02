@@ -68,6 +68,8 @@ import {
   TravelerPriceDecisionModal,
 } from '@/components/PriceNegotiation';
 import { awaitingParty, canSenderCounter } from '@/lib/negotiation';
+import { bookingPurchaseChargeCents, isPurchase } from '@/lib/purchase';
+import { PurchaseReportBlock, PurchaseSummary } from '@/components/PurchaseReport';
 import { friendlyError, userMessage } from '@/lib/user-error';
 import { attestationStatement } from '@/lib/attestations';
 import { cn } from '@/lib/utils';
@@ -147,6 +149,13 @@ type IncomingIntent = {
   delivery_proof_uploaded_at: string | null;
   delivery_proof_receiver_name: string | null;
   delivery_proof_notes: string | null;
+  // « Achète-le pour moi » (lib/purchase.ts)
+  purchase_budget_eur?: number | null;
+  purchase_item_link?: string | null;
+  purchase_paid_eur?: number | null;
+  purchase_receipt_url?: string | null;
+  purchase_reported_at?: string | null;
+  purchase_refund_cents?: number | null;
   delivery_early_reason?: string | null;
   shipping_request_id: string | null;
   traveler_message: string | null;
@@ -581,7 +590,8 @@ export default function MyPage(
   // can still be canceled if I decline.
   const walletEuros = incomingIntents
     .filter((i) => i.payment_status === 'captured' && i.payment_amount)
-    .reduce((sum, i) => sum + (i.payment_amount ?? 0), 0) / 100;
+    // An item budget (« Achète-le pour moi ») is not earnings.
+    .reduce((sum, i) => sum + (i.payment_amount ?? 0) - bookingPurchaseChargeCents(i), 0) / 100;
 
   const stats = {
     active: requests.filter((r) => r.status === 'pending' || r.status === 'matched').length
@@ -1394,6 +1404,13 @@ type TravelerProposal = {
   delivery_proof_uploaded_at: string | null;
   delivery_proof_receiver_name: string | null;
   delivery_proof_notes: string | null;
+  // « Achète-le pour moi » (lib/purchase.ts)
+  purchase_budget_eur?: number | null;
+  purchase_item_link?: string | null;
+  purchase_paid_eur?: number | null;
+  purchase_receipt_url?: string | null;
+  purchase_reported_at?: string | null;
+  purchase_refund_cents?: number | null;
   delivery_early_reason?: string | null;
   shipping_request_id: string | null;
   traveler_message: string | null;
@@ -1433,6 +1450,13 @@ type MyBooking = {
   delivery_proof_uploaded_at: string | null;
   delivery_proof_receiver_name: string | null;
   delivery_proof_notes: string | null;
+  // « Achète-le pour moi » (lib/purchase.ts)
+  purchase_budget_eur?: number | null;
+  purchase_item_link?: string | null;
+  purchase_paid_eur?: number | null;
+  purchase_receipt_url?: string | null;
+  purchase_reported_at?: string | null;
+  purchase_refund_cents?: number | null;
   delivery_early_reason?: string | null;
   shipping_request_id: string | null;
   traveler_message: string | null;
@@ -1641,8 +1665,15 @@ function BookingCard({
               role="sender"
               otherFirstName={travelerName.split(' ')[0]}
               departureDate={trip?.departure_date}
+              purchase={isPurchase(booking)}
               activeContent={
-                /* Pickup code — the sender's side of the handover, placed
+                /* « Achète-le pour moi »: no handover — the traveller buys
+                   the item and declares it; the sender just waits. */
+                isPurchase(booking) && !booking.pickup_confirmed_at ? (
+                  <div className="max-w-md rounded-xl bg-lavender-50/70 border border-lavender-200/60 px-3.5 py-3 text-[13px] text-ink-600 leading-snug">
+                    {t.buy_waiting_sender.replace('{name}', travelerName.split(' ')[0])}
+                  </div>
+                ) : /* Pickup code — the sender's side of the handover, placed
                    under the step it belongs to. Gone once pickup is confirmed. */
                 onShowPickupCode && !booking.pickup_confirmed_at ? (
                   <div className="max-w-md rounded-xl bg-lavender-50/70 border border-lavender-200/60 px-3.5 py-3">
@@ -1679,6 +1710,11 @@ function BookingCard({
               }
               t={t}
             />
+            {isPurchase(booking) && booking.purchase_paid_eur && (
+              <div className="mt-2 ms-10">
+                <PurchaseSummary booking={booking} role="sender" />
+              </div>
+            )}
           </div>
 
           {/* Delivery proof — visible only once the traveler has uploaded one */}
@@ -2748,11 +2784,19 @@ function ProposalPaymentModal({
                   {t.me2_confirm_and_pay}
                 </div>
                 <h2 className="text-2xl font-extrabold text-ink-600 tracking-[-0.02em]">
-                  {formatEuros(booking.proposed_price)}
+                  {formatEuros(
+                    Math.round(Number(booking.proposed_price) * 100 + bookingPurchaseChargeCents(booking)) / 100
+                  )}
                 </h2>
                 <div className="text-[13px] text-ink-400 mt-1.5">
                   {t.me2_with_traveler.replace('{name}', travelerName)} · {cityDisplayName(booking.pickup_city, locale)} → {cityDisplayName(booking.destination_city, locale)}
                 </div>
+                {isPurchase(booking) && (
+                  <div className="text-[12px] text-ink-400 mt-1 leading-relaxed">
+                    {t.buy_badge.replace('{amount}', formatEuros(Number(booking.purchase_budget_eur)))} ·{' '}
+                    {t.buy_unused_refunded}
+                  </div>
+                )}
               </div>
               <button
                 onClick={onClose}
@@ -4810,8 +4854,12 @@ function IntentCardInline({
             role="traveler"
             otherFirstName={senderName.split(' ')[0]}
             departureDate={intent.traveler_trip?.departure_date}
+            purchase={isPurchase(intent)}
             activeContent={
-              /* Pickup code — the traveller's side of the handover, under the
+              /* « Achète-le pour moi »: the purchase replaces the handover. */
+              showPickup && isPurchase(intent) ? (
+                <PurchaseReportBlock booking={intent} />
+              ) : /* Pickup code — the traveller's side of the handover, under the
                  step it belongs to (mirrors the sender card). */
               showPickup ? (
                 <div className="max-w-md rounded-xl bg-lavender-50/70 border border-lavender-200/60 px-3.5 py-3">
@@ -4831,6 +4879,11 @@ function IntentCardInline({
             }
             t={t}
           />
+          {isPurchase(intent) && intent.purchase_paid_eur && (
+            <div className="mt-2 ms-10">
+              <PurchaseSummary booking={intent} role="traveler" />
+            </div>
+          )}
         </div>
       )}
 

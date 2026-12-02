@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getStripe } from '@/lib/stripe/server';
 import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { syncRequestVisibility } from '@/lib/listings';
+import { bookingPurchaseChargeCents } from '@/lib/purchase';
 
 /**
  * POST /api/booking/record-authorization
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
 
   const { data: intent, error: intentErr } = await supabase
     .from('booking_intents')
-    .select('id, sender_id, payment_status, proposed_price, status, price_pending_by')
+    .select('id, sender_id, payment_status, proposed_price, status, price_pending_by, purchase_budget_eur')
     .eq('id', body.bookingIntentId)
     .maybeSingle();
   if (intentErr || !intent) {
@@ -88,7 +89,9 @@ export async function POST(req: NextRequest) {
   // the proposal's price. Before, any authorised intent was accepted here —
   // including one minted for 1 € — and the booking was confirmed on it.
   const md = pi.metadata ?? {};
-  const expectedCents = Math.round(Number(intent.proposed_price) * 100);
+  // Plus the item budget for « Achète-le pour moi » (lib/purchase.ts).
+  const expectedCents =
+    Math.round(Number(intent.proposed_price) * 100) + bookingPurchaseChargeCents(intent);
   const reason =
     // A price the sender proposed (bargaining) waits for the TRAVELLER to
     // accept it — through /api/booking/negotiate. Recording it here would

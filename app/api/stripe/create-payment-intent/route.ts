@@ -6,6 +6,7 @@ import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { ensureCustomer, forgetCustomer } from '@/lib/stripe/customer';
 import { priceBreakdown } from '@/lib/utils';
 import { canSenderCounter, checkSenderOffer, roundEuros } from '@/lib/negotiation';
+import { bookingPurchaseChargeCents } from '@/lib/purchase';
 
 /**
  * POST /api/stripe/create-payment-intent
@@ -123,7 +124,7 @@ export async function POST(req: NextRequest) {
   } else {
     const { data: booking } = await supabase
       .from('booking_intents')
-      .select('id, sender_id, status, initiated_by, payment_status, proposed_price, original_price, price_pending_by, sender_countered, traveler_countered, traveler_trip_id')
+      .select('id, sender_id, status, initiated_by, payment_status, proposed_price, original_price, price_pending_by, sender_countered, traveler_countered, traveler_trip_id, purchase_budget_eur')
       .eq('id', body.bookingIntentId)
       .maybeSingle();
     if (!booking) {
@@ -165,6 +166,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'booking_not_payable' }, { status: 409 });
       }
       amountCents = toCents(Number(booking.proposed_price));
+    }
+    // « Achète-le pour moi »: the item budget (+ card processing) rides in the
+    // same payment, on top of the service price. Bargaining never touches it.
+    const purchaseCents = bookingPurchaseChargeCents(booking);
+    if (purchaseCents) {
+      amountCents += purchaseCents;
+      pricedFor.purchase = String(purchaseCents);
     }
     pricedFor.bookingIntentId = booking.id;
   }
@@ -208,6 +216,9 @@ export async function POST(req: NextRequest) {
         // intent; record-authorization refuses it (its amount is below the
         // price on the table) and the capture check requires an exact match.
         offer: pricedFor.offer ?? '',
+        // Cents of this amount that are the item budget + processing
+        // (« Achète-le pour moi »), '' for an ordinary parcel.
+        purchase: pricedFor.purchase ?? '',
       },
     });
 

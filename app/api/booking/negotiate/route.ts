@@ -13,6 +13,7 @@ import {
   roundEuros,
 } from '@/lib/negotiation';
 import { notifyNegotiation } from '@/lib/negotiation-notify';
+import { bookingPurchaseChargeCents } from '@/lib/purchase';
 
 /**
  * POST /api/booking/negotiate
@@ -68,7 +69,7 @@ const schema = z.discriminatedUnion('action', [
 ]);
 
 const BOOKING_COLUMNS =
-  'id, sender_id, traveler_user_id, traveler_trip_id, shipping_request_id, status, initiated_by, proposed_price, original_price, price_pending_by, sender_countered, traveler_countered, payment_status, payment_intent_id, payment_amount';
+  'id, sender_id, traveler_user_id, traveler_trip_id, shipping_request_id, status, initiated_by, proposed_price, original_price, price_pending_by, sender_countered, traveler_countered, payment_status, payment_intent_id, payment_amount, purchase_budget_eur';
 
 /** Same 4-digit handover codes as lib/supabase/queries.ts (kept here so this route does not pull the browser client in). */
 function confirmationCode(): string {
@@ -221,7 +222,9 @@ export async function POST(req: NextRequest) {
     if (md.userId !== user.id || md.bookingIntentId !== b.id || md.offer !== 'sender') {
       return fail('payment_mismatch');
     }
-    const amount = roundEuros(pi.amount / 100);
+    // The service price only: an item budget (« Achète-le pour moi ») rides
+    // in the same payment but is never bargained over.
+    const amount = roundEuros((pi.amount - bookingPurchaseChargeCents(b)) / 100);
     const err = !canSenderCounter(b) ? 'not_allowed' : checkSenderOffer(amount, Number(b.proposed_price));
     if (err) {
       await stripe.paymentIntents.cancel(pi.id).catch(() => {});
@@ -350,7 +353,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return fail('Payment intent not found');
   }
-  const expected = Math.round(Number(b.proposed_price) * 100);
+  const expected = Math.round(Number(b.proposed_price) * 100) + bookingPurchaseChargeCents(b);
   if (
     pi.status !== 'requires_capture' ||
     pi.amount < expected ||

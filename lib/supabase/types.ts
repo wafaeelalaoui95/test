@@ -122,6 +122,10 @@ export interface ShippingRequestRow {
   created_at: string;
   // Timestamp proving the sender ticked the terms box when posting the request.
   terms_agreed_at?: string | null;
+  // « Achète-le pour moi »: the maximum the traveller may spend buying the item
+  // (null = an ordinary parcel). See lib/purchase.ts.
+  purchase_budget_eur?: number | null;
+  purchase_item_link?: string | null;
 }
 
 export interface MatchRow {

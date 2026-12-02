@@ -1008,6 +1008,29 @@ export type Translations = {
   me2_early_reason_label: string;
   sj_accepted: string;
   sj_pickup: string;
+  buy_toggle_title: string;
+  buy_toggle_desc: string;
+  buy_budget_label: string;
+  buy_link_label: string;
+  buy_link_placeholder: string;
+  buy_item_budget: string;
+  buy_processing_fee: string;
+  buy_unused_refunded: string;
+  buy_badge: string;
+  buy_report_title: string;
+  buy_report_desc: string;
+  buy_report_price: string;
+  buy_report_receipt: string;
+  buy_report_submit: string;
+  buy_waiting_sender: string;
+  buy_bought: string;
+  buy_view_receipt: string;
+  buy_reimbursed_note: string;
+  buy_err_over_budget: string;
+  buy_err_generic: string;
+  sj_purchase: string;
+  sj_purchase_done_sender: string;
+  sj_purchase_done_traveler: string;
   sj_voyage: string;
   sj_delivered: string;
   sj_now: string;
@@ -2433,6 +2456,29 @@ export const translations: Record<Locale, Translations> = {
     me2_early_reason_label: 'Raison de livraison anticipée :',
     sj_accepted: 'Livraison acceptée',
     sj_pickup: 'Colis transmis',
+    buy_toggle_title: "Achète-le pour moi",
+    buy_toggle_desc: "Le voyageur / la voyageuse achète l’objet sur place. Vous bloquez un budget maximum : il / elle est remboursé·e du prix du ticket à la livraison, et le reste vous revient.",
+    buy_budget_label: "Budget maximum pour l’objet (jusqu’à {max} €)",
+    buy_link_label: "Lien ou magasin (optionnel)",
+    buy_link_placeholder: "https://… ou nom du magasin",
+    buy_item_budget: "Budget de l’objet (bloqué)",
+    buy_processing_fee: "Frais de paiement sur le budget",
+    buy_unused_refunded: "Ce qui n’est pas dépensé vous est remboursé à la livraison.",
+    buy_badge: "À acheter · budget max {amount}",
+    buy_report_title: "Déclarer l’achat",
+    buy_report_desc: "Achetez l’objet (budget max {amount}), puis déclarez le prix payé avec une photo du ticket. Vous êtes remboursé·e à la livraison.",
+    buy_report_price: "Prix payé, en euros",
+    buy_report_receipt: "Photo du ticket de caisse",
+    buy_report_submit: "Envoyer",
+    buy_waiting_sender: "{name} achète l’objet. Votre code de livraison arrive dès que l’achat est déclaré.",
+    buy_bought: "Acheté {amount}",
+    buy_view_receipt: "Voir le ticket",
+    buy_reimbursed_note: "Prix de l’objet remboursé à la livraison : {amount}",
+    buy_err_over_budget: "Le prix dépasse le budget fixé par l’expéditeur. Contactez-le / la avant d’acheter.",
+    buy_err_generic: "L’achat n’a pas pu être enregistré. Vérifiez le prix et la photo, puis réessayez.",
+    sj_purchase: "Objet acheté",
+    sj_purchase_done_sender: "Ticket de caisse disponible",
+    sj_purchase_done_traveler: "Achat déclaré",
     sj_voyage: 'Voyage',
     sj_delivered: 'Colis remis',
     sj_now: 'à faire',
@@ -3858,6 +3904,29 @@ export const translations: Record<Locale, Translations> = {
     me2_early_reason_label: 'Early-delivery reason:',
     sj_accepted: 'Delivery accepted',
     sj_pickup: 'Parcel handed over',
+    buy_toggle_title: "Buy it for me",
+    buy_toggle_desc: "The traveller buys the item there. You hold a maximum budget: they are reimbursed the receipt price at delivery, and the rest comes back to you.",
+    buy_budget_label: "Maximum budget for the item (up to {max} €)",
+    buy_link_label: "Link or shop (optional)",
+    buy_link_placeholder: "https://… or shop name",
+    buy_item_budget: "Item budget (held)",
+    buy_processing_fee: "Payment fee on the budget",
+    buy_unused_refunded: "Whatever is not spent is refunded to you at delivery.",
+    buy_badge: "To buy · budget up to {amount}",
+    buy_report_title: "Declare the purchase",
+    buy_report_desc: "Buy the item (budget up to {amount}), then declare the price paid with a photo of the receipt. You are reimbursed at delivery.",
+    buy_report_price: "Price paid, in euros",
+    buy_report_receipt: "Photo of the receipt",
+    buy_report_submit: "Send",
+    buy_waiting_sender: "{name} is buying the item. Your delivery code arrives as soon as the purchase is declared.",
+    buy_bought: "Bought {amount}",
+    buy_view_receipt: "View receipt",
+    buy_reimbursed_note: "Item price reimbursed at delivery: {amount}",
+    buy_err_over_budget: "The price is above the sender’s budget. Contact them before buying.",
+    buy_err_generic: "The purchase could not be saved. Check the price and the photo, then try again.",
+    sj_purchase: "Item bought",
+    sj_purchase_done_sender: "Receipt available",
+    sj_purchase_done_traveler: "Purchase declared",
     sj_voyage: 'Trip',
     sj_delivered: 'Parcel delivered',
     sj_now: 'to do',

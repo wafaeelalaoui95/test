@@ -275,6 +275,14 @@ export function RespondToRequestModal({ request, onClose, onSuccess }: Props) {
               </p>
             </div>
           )}
+          {/* « Achète-le pour moi »: the traveller must know before offering
+              that they will advance the money and be reimbursed on receipt. */}
+          {Number(request.purchase_budget_eur ?? 0) > 0 && (
+            <div className="text-[13px] text-butter-700 bg-butter-50 rounded-lg px-3 py-2 leading-relaxed">
+              🛍️ {t.buy_badge.replace('{amount}', formatEuros(Number(request.purchase_budget_eur)))} ·{' '}
+              {t.buy_toggle_desc}
+            </div>
+          )}
         </div>
 
         {/* Trip selection */}

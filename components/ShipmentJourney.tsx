@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Check, Package, Plane, Flag } from 'lucide-react';
+import { Check, Package, Plane, Flag, ShoppingBag } from 'lucide-react';
 import { formatShortDate } from '@/lib/utils';
 import { intlLocale, type Translations } from '@/lib/i18n/translations';
 import { useI18n } from '@/lib/i18n/context';
@@ -31,6 +31,7 @@ export function ShipmentJourney({
   otherFirstName,
   departureDate,
   activeContent,
+  purchase = false,
   t,
 }: {
   booking: JourneyBooking;
@@ -40,6 +41,8 @@ export function ShipmentJourney({
   /** The action for the current step (e.g. "enter the code"), shown right
    *  under it so what to do sits where the shipment is. */
   activeContent?: ReactNode;
+  /** « Achète-le pour moi »: the handover step is the traveller buying the item. */
+  purchase?: boolean;
   t: Translations;
 }) {
   const picked = !!booking.pickup_confirmed_at;
@@ -76,9 +79,11 @@ export function ShipmentJourney({
           : t.sj_accepted_sub_traveler.replace('{name}', name),
     },
     {
-      icon: Package,
-      title: t.sj_pickup,
-      sub: role === 'sender' ? t.sj_pickup_done_sender : t.sj_pickup_done_traveler,
+      icon: purchase ? ShoppingBag : Package,
+      title: purchase ? t.sj_purchase : t.sj_pickup,
+      sub: purchase
+        ? role === 'sender' ? t.sj_purchase_done_sender : t.sj_purchase_done_traveler
+        : role === 'sender' ? t.sj_pickup_done_sender : t.sj_pickup_done_traveler,
     },
     {
       icon: Plane,

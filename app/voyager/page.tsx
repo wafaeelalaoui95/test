@@ -1315,6 +1315,11 @@ function RequestHelpableCard({
               {formatEuros(netTraveler)}
             </span>
             <span className="text-ink-300 text-[11px]">{t.voy_net_for_you}</span>
+            {Number(request.purchase_budget_eur ?? 0) > 0 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-butter-50 text-butter-700 text-[11px] font-semibold">
+                🛍️ {t.buy_badge.replace('{amount}', formatEuros(Number(request.purchase_budget_eur)))}
+              </span>
+            )}
           </div>
         </div>
         <button
@@ -1482,6 +1487,12 @@ function InstantProposeModal({
           {request.item_description && (
             <p className="text-[13px] text-ink-500 leading-relaxed">
               « {request.item_description} »
+            </p>
+          )}
+          {Number(request.purchase_budget_eur ?? 0) > 0 && (
+            <p className="mt-2 text-[13px] text-butter-700 bg-butter-50 rounded-lg px-3 py-2 leading-relaxed">
+              🛍️ {t.buy_badge.replace('{amount}', formatEuros(Number(request.purchase_budget_eur)))} ·{' '}
+              {t.buy_toggle_desc}
             </p>
           )}
           {/* The sender's photo, when they added one. This screen is where a

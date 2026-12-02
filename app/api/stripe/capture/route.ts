@@ -4,6 +4,7 @@ import { getStripe } from '@/lib/stripe/server';
 import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { syncRequestVisibility } from '@/lib/listings';
 import { paymentIntentMismatch } from '@/lib/stripe/verify-intent';
+import { bookingPurchaseChargeCents } from '@/lib/purchase';
 
 /**
  * POST /api/stripe/capture
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
   const { data: intent, error: intentErr } = await supabase
     .from('booking_intents')
     .select(
-      'id, sender_id, traveler_user_id, traveler_trip_id, payment_intent_id, payment_status, received_confirmed_at'
+      'id, sender_id, traveler_user_id, traveler_trip_id, payment_intent_id, payment_status, received_confirmed_at, purchase_budget_eur'
     )
     .eq('id', body.bookingIntentId)
     .maybeSingle();
@@ -126,7 +127,9 @@ export async function POST(req: NextRequest) {
       .update({
         payment_status: 'captured',
         payment_amount: captured.amount,
-        proposed_price: captured.amount / 100,
+        // Service price only — an item budget (« Achète-le pour moi ») is
+        // charged in the same payment but is not the traveller's price.
+        proposed_price: (captured.amount - bookingPurchaseChargeCents(intent)) / 100,
       })
       .eq('id', body.bookingIntentId);
 

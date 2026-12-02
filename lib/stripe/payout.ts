@@ -2,11 +2,15 @@ import { getStripe } from './server';
 import { splitAmount, ensurePayoutDescriptorById } from './connect';
 import { getAdminClient } from '@/lib/supabase/server';
 import { DISPUTE_SETTLED_FILTER } from '@/lib/disputes';
+import { isPurchase, purchaseBudgetCents, purchaseChargeCents } from '@/lib/purchase';
 
 export type PayoutResult =
   | { status: 'sent'; transferId: string; travelerCents: number; feeCents: number }
   | { status: 'already_sent'; transferId: string }
-  | { status: 'skipped'; reason: 'no_traveler' | 'not_onboarded' | 'no_charge' | 'disputed' }
+  | {
+      status: 'skipped';
+      reason: 'no_traveler' | 'not_onboarded' | 'no_charge' | 'disputed' | 'purchase_not_reported';
+    }
   | { status: 'failed'; reason: string };
 
 /**
@@ -88,6 +92,68 @@ export async function transferToTraveler(params: {
     return { status: 'skipped', reason: 'disputed' };
   }
 
+  // « Achète-le pour moi » (lib/purchase.ts): part of this payment is the item
+  // budget. The traveller is reimbursed the price they declared (with a
+  // receipt), the unused budget goes back to the sender, and only the rest —
+  // the service price — is split with Jibly's commission.
+  const { data: purchaseRow } = await admin
+    .from('booking_intents')
+    .select('payment_intent_id, purchase_budget_eur, purchase_paid_eur, purchase_refunded_at')
+    .eq('id', bookingIntentId)
+    .maybeSingle();
+
+  let reimburseCents = 0;
+  let serviceAmountCents = amountCents;
+  if (isPurchase(purchaseRow)) {
+    const budgetCents = purchaseBudgetCents(purchaseRow!.purchase_budget_eur);
+    const paidCents = Math.round(Number(purchaseRow!.purchase_paid_eur ?? 0) * 100);
+    if (!paidCents || paidCents > budgetCents) {
+      // Nothing to reimburse against: hold the whole payment until the
+      // purchase is declared (or an operator sorts it out).
+      console.warn(`[payout] booking ${bookingIntentId} held — purchase not reported`);
+      return { status: 'skipped', reason: 'purchase_not_reported' };
+    }
+
+    // Unused budget back to the sender — once, BEFORE any transfer exists, so
+    // refundBooking's proportional reversal logic never sees it.
+    if (!purchaseRow!.purchase_refunded_at) {
+      const leftover = budgetCents - paidCents;
+      try {
+        if (leftover > 0 && purchaseRow!.payment_intent_id) {
+          await getStripe().refunds.create(
+            {
+              payment_intent: purchaseRow!.payment_intent_id,
+              amount: leftover,
+              metadata: { bookingIntentId, reason: 'purchase_budget_unused' },
+            },
+            { idempotencyKey: `purchase_refund_${bookingIntentId}` }
+          );
+        }
+        const { error: refErr } = await admin
+          .from('booking_intents')
+          .update({
+            purchase_refund_cents: leftover,
+            purchase_refunded_at: new Date().toISOString(),
+          })
+          .eq('id', bookingIntentId);
+        if (refErr) {
+          console.error(`[payout] unused budget refunded but NOT recorded for ${bookingIntentId}:`, refErr);
+        }
+      } catch (e: any) {
+        console.error(`[payout] unused-budget refund failed for ${bookingIntentId}:`, e?.message);
+        return { status: 'failed', reason: e?.message ?? 'purchase refund failed' };
+      }
+    }
+
+    reimburseCents = paidCents;
+    serviceAmountCents = Math.max(
+      0,
+      amountCents - purchaseChargeCents(purchaseRow!.purchase_budget_eur)
+    );
+  }
+
+  // After the unused-budget refund on purpose: the sender gets their change
+  // at delivery even if the traveller has not finished payout setup yet.
   const { data: traveler } = await admin
     .from('profiles')
     .select('stripe_account_id, stripe_payouts_enabled')
@@ -103,7 +169,9 @@ export async function transferToTraveler(params: {
     return { status: 'skipped', reason: 'not_onboarded' };
   }
 
-  const { feeCents, travelerCents } = splitAmount(amountCents);
+  const split = splitAmount(serviceAmountCents);
+  const feeCents = split.feeCents;
+  const travelerCents = split.travelerCents + reimburseCents;
 
   // Make sure the payout this transfer leads to reads "JIBLY" on the
   // traveler's bank statement, even on an account no webhook has touched since
