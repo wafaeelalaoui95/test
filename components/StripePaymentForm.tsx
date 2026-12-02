@@ -21,7 +21,8 @@ type Props = {
    * paying a traveller's proposal.
    */
   payFor:
-    | { tripId: string; offerTotal?: number }
+    // purchaseBudgetEur: « Achète-le pour moi » item budget held on top.
+    | { tripId: string; offerTotal?: number; purchaseBudgetEur?: number }
     | { bookingIntentId: string; offerTotal?: number };
   // offerTotal: the sender proposes this price instead (bargaining). The server
   // checks it against the minimum and the price on the table.
@@ -60,7 +61,10 @@ export function StripePaymentForm({
   // PaymentIntent.
   const payForKey =
     ('tripId' in payFor ? `trip:${payFor.tripId}` : `booking:${payFor.bookingIntentId}`) +
-    (payFor.offerTotal != null ? `:offer:${payFor.offerTotal}` : '');
+    (payFor.offerTotal != null ? `:offer:${payFor.offerTotal}` : '') +
+    ('purchaseBudgetEur' in payFor && payFor.purchaseBudgetEur != null
+      ? `:buy:${payFor.purchaseBudgetEur}`
+      : '');
 
   useEffect(() => {
     let cancelled = false;

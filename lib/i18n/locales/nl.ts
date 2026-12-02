@@ -323,7 +323,7 @@ export const nl: Translations = {
   send_placeholder_from: "Kies de vertrekstad",
   send_placeholder_to: "Kies de aankomststad",
   send_label_date: "Gewenste datum",
-  send_item_title: "Wat verstuur je?",
+  send_item_title: "Wat verstuur / ontvang je?",
   send_item_name_label: "Naam van het pakket",
   send_item_name_placeholder: "Bijv.: huissleutel, geboorteakte, medicijnen…",
   send_label_description: "Beschrijving",

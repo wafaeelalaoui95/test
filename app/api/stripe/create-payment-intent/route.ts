@@ -6,7 +6,7 @@ import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { ensureCustomer, forgetCustomer } from '@/lib/stripe/customer';
 import { priceBreakdown } from '@/lib/utils';
 import { canSenderCounter, checkSenderOffer, roundEuros } from '@/lib/negotiation';
-import { bookingPurchaseChargeCents } from '@/lib/purchase';
+import { bookingPurchaseChargeCents, checkPurchaseBudget, purchaseChargeCents } from '@/lib/purchase';
 
 /**
  * POST /api/stripe/create-payment-intent
@@ -37,6 +37,10 @@ const schema = z.union([
     tripId: z.string().uuid(),
     // A lower price than the listing: the sender's offer, total incl. fee.
     offerTotal: z.number().positive().max(10_000).optional(),
+    // « Achète-le pour moi »: the item budget the sender holds on top. The
+    // booking must later carry the same budget (from its linked request) or
+    // the capture refuses it — see lib/stripe/verify-intent.ts.
+    purchaseBudgetEur: z.number().positive().max(10_000).optional(),
     description: z.string().max(500).optional(),
   }),
   z.object({
@@ -119,6 +123,14 @@ export async function POST(req: NextRequest) {
       pricedFor.offer = 'sender';
     } else {
       amountCents = toCents(listed);
+    }
+    if (body.purchaseBudgetEur != null) {
+      if (!checkPurchaseBudget(body.purchaseBudgetEur)) {
+        return NextResponse.json({ error: 'invalid_price' }, { status: 400 });
+      }
+      const purchaseCents = purchaseChargeCents(body.purchaseBudgetEur);
+      amountCents += purchaseCents;
+      pricedFor.purchase = String(purchaseCents);
     }
     pricedFor.tripId = trip.id;
   } else {

@@ -741,6 +741,16 @@ export default function EnvoyerPage() {
                     ))}
                   </div>
 
+                  {/* « Achète-le pour moi » — right under the categories. */}
+                  <PurchaseOption
+                    enabled={buyForMe}
+                    onEnabled={setBuyForMe}
+                    budget={purchaseBudget}
+                    onBudget={setPurchaseBudget}
+                    link={purchaseLink}
+                    onLink={setPurchaseLink}
+                  />
+
                   {category === 'otc' && (
                     <motion.div
                       initial={{ opacity: 0, y: -6 }}
@@ -785,15 +795,6 @@ export default function EnvoyerPage() {
                     onSize={setSize}
                     value={declaredValue}
                     onValue={setDeclaredValue}
-                  />
-
-                  <PurchaseOption
-                    enabled={buyForMe}
-                    onEnabled={setBuyForMe}
-                    budget={purchaseBudget}
-                    onBudget={setPurchaseBudget}
-                    link={purchaseLink}
-                    onLink={setPurchaseLink}
                   />
 
                   {detectRiskKeywords(`${itemTitle} ${description}`).length > 0 && (
@@ -1162,6 +1163,14 @@ function InstantBookModal({
   const [certified, setCertified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // « Achète-le pour moi » (lib/purchase.ts)
+  const [buyForMe, setBuyForMe] = useState(false);
+  const [purchaseBudget, setPurchaseBudget] = useState('');
+  const [purchaseLink, setPurchaseLink] = useState('');
+  const purchaseBudgetEur = buyForMe ? parsePurchaseBudget(purchaseBudget) : NaN;
+  const purchaseOk = !buyForMe || checkPurchaseBudget(purchaseBudgetEur);
+  const purchaseExtra =
+    buyForMe && checkPurchaseBudget(purchaseBudgetEur) ? purchaseChargeCents(purchaseBudgetEur) / 100 : 0;
 
   const travelerName = displayName(trip.user?.full_name) || t.env_traveler_default_def;
   // The traveler sets their compensation; the sender pays that + the Jibly
@@ -1182,6 +1191,7 @@ function InstantBookModal({
     !!declaredValue &&
     Number(declaredValue) >= 0 &&
     Number(declaredValue) <= MAX_DECLARED_VALUE_EUR &&
+    purchaseOk &&
     certified;
 
   async function handleAuthorized(paymentIntentId: string) {
@@ -1207,6 +1217,14 @@ function InstantBookModal({
         prescription_url: null,
         photo_url: photoUrl,
         status: 'matched',
+        // The booking copies its item budget from this request (DB trigger),
+        // and the capture checks it against what the card was charged.
+        ...(purchaseExtra > 0
+          ? {
+              purchase_budget_eur: purchaseBudgetEur,
+              purchase_item_link: purchaseLink.trim() ? purchaseLink.trim().slice(0, 300) : null,
+            }
+          : {}),
       });
 
       const booking = await browser.createBookingIntent({
@@ -1221,7 +1239,7 @@ function InstantBookModal({
         destination_city: destinationCity,
         payment_intent_id: paymentIntentId,
         payment_status: 'authorized',
-        payment_amount: Math.round(price * 100),
+        payment_amount: Math.round(price * 100) + Math.round(purchaseExtra * 100),
         shipping_request_id: req.id || null,
         photo_url: photoUrl,
         weight_kg: PARCEL_SIZES.find((s) => s.value === size)?.maxKg ?? null,
@@ -1295,11 +1313,14 @@ function InstantBookModal({
                   <div className="inline-flex items-baseline gap-1.5">
                     <span className="text-[11px] text-ink-300 uppercase tracking-[0.08em]">{t.prof_total}</span>
                     <span className="text-xl font-extrabold text-ink-600 num-display">
-                      {formatEuros(breakdown.total)}
+                      {formatEuros(Math.round((breakdown.total + purchaseExtra) * 100) / 100)}
                     </span>
                   </div>
                   <div className="text-[11px] text-ink-400 mt-0.5 num-display">
                     {t.prof_traveler_compensation}: {formatEuros(breakdown.traveler)} · {t.prof_jibly_protection_fee}: {formatEuros(breakdown.fees)}
+                    {purchaseExtra > 0 && (
+                      <> · {t.buy_item_budget}: {formatEuros(purchaseBudgetEur)} · {t.buy_processing_fee}: {formatEuros(Math.round((purchaseExtra - purchaseBudgetEur) * 100) / 100)}</>
+                    )}
                   </div>
                 </div>
               </>
@@ -1352,6 +1373,16 @@ function InstantBookModal({
                   })}
                 </div>
               </div>
+
+              {/* « Achète-le pour moi » — right under the categories. */}
+              <PurchaseOption
+                enabled={buyForMe}
+                onEnabled={setBuyForMe}
+                budget={purchaseBudget}
+                onBudget={setPurchaseBudget}
+                link={purchaseLink}
+                onLink={setPurchaseLink}
+              />
 
               <div>
                 <Input
@@ -1462,7 +1493,11 @@ function InstantBookModal({
                 </div>
               )}
               <StripePaymentForm
-                payFor={{ tripId: trip.id }}
+                payFor={
+                  purchaseExtra > 0
+                    ? { tripId: trip.id, purchaseBudgetEur }
+                    : { tripId: trip.id }
+                }
                 description={`Jibly · ${cityDisplayName(pickupCity, locale)} → ${cityDisplayName(destinationCity, locale)}`}
                 onAuthorized={handleAuthorized}
                 onCancel={() => setPhase('describe')}

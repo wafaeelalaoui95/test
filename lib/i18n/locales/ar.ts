@@ -323,7 +323,7 @@ export const ar: Translations = {
   send_placeholder_from: "اختيار مدينة الانطلاق",
   send_placeholder_to: "اختيار مدينة الوصول",
   send_label_date: "التاريخ المرغوب",
-  send_item_title: "ماذا ترسلون؟",
+  send_item_title: "ماذا ترسلون / تستلمون؟",
   send_item_name_label: "عنوان الطرد",
   send_item_name_placeholder: "مثال: مفتاح منزلي، عقد ازدياد، أدوية…",
   send_label_description: "الوصف",

@@ -323,7 +323,7 @@ export const it: Translations = {
   send_placeholder_from: "Scegliere la città di partenza",
   send_placeholder_to: "Scegliere la città di arrivo",
   send_label_date: "Data desiderata",
-  send_item_title: "Che cosa spedisce?",
+  send_item_title: "Che cosa spedisce / riceve?",
   send_item_name_label: "Titolo del pacco",
   send_item_name_placeholder: "Es.: la chiave di casa, l'atto di nascita, dei medicinali…",
   send_label_description: "Descrizione",

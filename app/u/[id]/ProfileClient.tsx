@@ -33,6 +33,8 @@ import { StripePaymentForm } from '@/components/StripePaymentForm';
 import { useIdentityGate } from '@/components/IdentityGate';
 import { OfferPriceBox } from '@/components/PriceNegotiation';
 import { friendlyError } from '@/lib/user-error';
+import { PurchaseOption, PurchaseBreakdownRows, parsePurchaseBudget } from '@/components/PurchaseOption';
+import { checkPurchaseBudget, purchaseChargeCents } from '@/lib/purchase';
 import type { Profile, TravelerTripRow } from '@/lib/supabase/types';
 
 type PublicProfile = Pick<
@@ -98,6 +100,47 @@ export function ProfileClient({
     setOfferOpen(false);
     setOfferInput('');
     setOfferTotal(null);
+    setBuyForMe(false);
+    setPurchaseBudget('');
+    setPurchaseLink('');
+  }
+
+  // « Achète-le pour moi » (lib/purchase.ts)
+  const [buyForMe, setBuyForMe] = useState(false);
+  const [purchaseBudget, setPurchaseBudget] = useState('');
+  const [purchaseLink, setPurchaseLink] = useState('');
+  const purchaseBudgetEur = buyForMe ? parsePurchaseBudget(purchaseBudget) : NaN;
+  const purchaseExtra =
+    buyForMe && checkPurchaseBudget(purchaseBudgetEur) ? purchaseChargeCents(purchaseBudgetEur) / 100 : 0;
+  const purchaseOk = !buyForMe || purchaseExtra > 0;
+
+  /**
+   * A purchase needs a request row to hold the budget: the booking copies it
+   * from there (DB trigger) and the capture checks it against the charge.
+   */
+  async function createPurchaseRequest(trip: TravelerTripRow): Promise<string | null> {
+    if (!user || purchaseExtra <= 0) return null;
+    const req = await browser.createShippingRequest({
+      user_id: user.id,
+      item_title: intentTitle.trim() || null,
+      item_category: intentCategory as any,
+      item_description: intentDescription || intentTitle.trim(),
+      pickup_country: trip.departure_country ?? '',
+      pickup_city: trip.departure_city,
+      destination_country: trip.arrival_country ?? '',
+      destination_city: trip.arrival_city,
+      recipient_name: null,
+      desired_delivery_date: trip.departure_date,
+      budget: priceBreakdown(trip.compensation_min).total,
+      weight_kg: null,
+      declared_value_eur: null,
+      urgency_level: 'standard',
+      prescription_url: null,
+      status: 'matched',
+      purchase_budget_eur: purchaseBudgetEur,
+      purchase_item_link: purchaseLink.trim() ? purchaseLink.trim().slice(0, 300) : null,
+    });
+    return req.id || null;
   }
 
   /** The typed offer as a number (accepts "20,50"), or null when empty/invalid. */
@@ -168,6 +211,8 @@ export function ProfileClient({
     setSubmitErr(null);
     setSubmitting(true);
     try {
+      const purchaseRequestId = await createPurchaseRequest(bookingTrip);
+      if (purchaseExtra > 0 && !purchaseRequestId) throw new Error('purchase_request');
       if (offerTotal != null) {
         // A proposed price: the server creates the booking from the
         // authorisation itself, so the price on it is the one Stripe holds.
@@ -181,6 +226,7 @@ export function ProfileClient({
             item_category: intentCategory,
             item_title: intentTitle.trim() || null,
             item_description: intentDescription || null,
+            shipping_request_id: purchaseRequestId,
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -204,7 +250,8 @@ export function ProfileClient({
         destination_city: bookingTrip.arrival_city,
         payment_intent_id: paymentIntentId,
         payment_status: 'authorized',
-        payment_amount: Math.round(breakdown.total * 100),
+        payment_amount: Math.round(breakdown.total * 100) + Math.round(purchaseExtra * 100),
+        shipping_request_id: purchaseRequestId,
       });
       setBookingStep('success');
     } catch (e: any) {
@@ -532,6 +579,17 @@ export function ProfileClient({
                       })}
                     </div>
                   </div>
+                  {/* « Achète-le pour moi » — right under the categories. */}
+                  <div className="mb-5">
+                    <PurchaseOption
+                      enabled={buyForMe}
+                      onEnabled={setBuyForMe}
+                      budget={purchaseBudget}
+                      onBudget={setPurchaseBudget}
+                      link={purchaseLink}
+                      onLink={setPurchaseLink}
+                    />
+                  </div>
                   <div className="mb-5">
                     <label className="block text-[13px] font-semibold text-ink-500 mb-2">
                       {t.send_item_name_label}
@@ -574,11 +632,14 @@ export function ProfileClient({
                           {formatEuros(priceBreakdown(bookingTrip.compensation_min).fees)}
                         </span>
                       </div>
+                      {buyForMe && <PurchaseBreakdownRows budgetEur={purchaseBudgetEur} />}
                       <div className="h-px bg-ink-50 my-2" />
                       <div className="flex items-baseline justify-between">
                         <span className="text-[15px] font-semibold text-ink-600">{t.prof_total}</span>
                         <span className="text-2xl font-bold text-ink-600 num-display tracking-[-0.02em]">
-                          {formatEuros(priceBreakdown(bookingTrip.compensation_min).total)}
+                          {formatEuros(
+                            Math.round((priceBreakdown(bookingTrip.compensation_min).total + purchaseExtra) * 100) / 100
+                          )}
                         </span>
                       </div>
                     </div>
@@ -613,7 +674,7 @@ export function ProfileClient({
                     </button>
                     <button
                       onClick={handleProceedToPayment}
-                      disabled={!intentCategory || !intentTitle.trim()}
+                      disabled={!intentCategory || !intentTitle.trim() || !purchaseOk}
                       className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 text-[14px] font-semibold text-cream-50 bg-ink-500 hover:bg-ink-600 disabled:bg-ink-200 disabled:cursor-not-allowed rounded-full transition-colors"
                     >
                       <ShieldCheck className="w-4 h-4" />
@@ -637,8 +698,15 @@ export function ProfileClient({
                         {t.prof_payment_step_2}
                       </div>
                       <h2 className="text-2xl font-extrabold text-ink-600 tracking-[-0.02em]">
-                        {formatEuros(offerTotal ?? priceBreakdown(bookingTrip.compensation_min).total)}
+                        {formatEuros(
+                          Math.round(((offerTotal ?? priceBreakdown(bookingTrip.compensation_min).total) + purchaseExtra) * 100) / 100
+                        )}
                       </h2>
+                      {purchaseExtra > 0 && (
+                        <div className="text-[12px] text-ink-400 mt-1">
+                          {t.buy_badge.replace('{amount}', formatEuros(purchaseBudgetEur))} · {t.buy_unused_refunded}
+                        </div>
+                      )}
                       {offerTotal != null && (
                         <div className="text-[12px] text-lavender-600 font-semibold mt-1">
                           {t.neg_pill_price_proposed} ·{' '}
@@ -664,7 +732,11 @@ export function ProfileClient({
                     </div>
                   )}
                   <StripePaymentForm
-                    payFor={offerTotal != null ? { tripId: bookingTrip.id, offerTotal } : { tripId: bookingTrip.id }}
+                    payFor={{
+                      tripId: bookingTrip.id,
+                      ...(offerTotal != null ? { offerTotal } : {}),
+                      ...(purchaseExtra > 0 ? { purchaseBudgetEur } : {}),
+                    }}
                     description={`Jibly · ${cityDisplayName(bookingTrip.departure_city, locale)} → ${cityDisplayName(bookingTrip.arrival_city, locale)}`}
                     onAuthorized={handlePaymentAuthorized}
                     onCancel={() => setBookingStep('details')}

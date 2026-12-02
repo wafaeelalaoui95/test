@@ -30,6 +30,21 @@ export async function paymentIntentMismatch(
   }
 
   if (md.pricedBy === 'server') {
+    // « Achète-le pour moi »: the item budget in the payment must be the one
+    // the booking carries (copied from its request by a DB trigger). Otherwise
+    // a budget could be charged that the traveller never sees, or the other
+    // way round — and the payout would split the wrong amounts.
+    {
+      const { data: row } = await supabase
+        .from('booking_intents')
+        .select('purchase_budget_eur')
+        .eq('id', booking.id)
+        .maybeSingle();
+      const charged = Number(md.purchase || 0);
+      if (charged !== bookingPurchaseChargeCents(row)) {
+        return 'item budget does not match the booking';
+      }
+    }
     // A price the SENDER proposed (bargaining) is below the listing, so it is
     // only good for a booking that records exactly that price. Otherwise an
     // offer authorised at 17,75 € could be attached to a booking showing the

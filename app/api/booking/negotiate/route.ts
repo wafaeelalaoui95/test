@@ -13,7 +13,7 @@ import {
   roundEuros,
 } from '@/lib/negotiation';
 import { notifyNegotiation } from '@/lib/negotiation-notify';
-import { bookingPurchaseChargeCents } from '@/lib/purchase';
+import { bookingPurchaseChargeCents, purchaseChargeCents } from '@/lib/purchase';
 
 /**
  * POST /api/booking/negotiate
@@ -53,6 +53,8 @@ const schema = z.discriminatedUnion('action', [
     item_category: z.string().min(1).max(60),
     item_title: z.string().max(120).nullish(),
     item_description: z.string().max(2000).nullish(),
+    // « Achète-le pour moi »: the sender's request holding the item budget.
+    shipping_request_id: z.string().uuid().nullish(),
   }),
   z.object({
     action: z.literal('sender-counter'),
@@ -135,8 +137,32 @@ export async function POST(req: NextRequest) {
     }
     if (trip.user_id === user.id) return fail('Cannot book your own trip');
 
+    // « Achète-le pour moi »: the item budget rides on top of the offer. It
+    // must match the sender's own request, which the booking links to (a DB
+    // trigger copies the budget from it).
+    const purchaseCents = Number(md.purchase || 0);
+    let requestId: string | null = null;
+    if (purchaseCents > 0 || body.shipping_request_id) {
+      const { data: reqRow } = body.shipping_request_id
+        ? await admin
+            .from('shipping_requests')
+            .select('id, user_id, purchase_budget_eur')
+            .eq('id', body.shipping_request_id)
+            .maybeSingle()
+        : { data: null as any };
+      if (
+        !reqRow ||
+        reqRow.user_id !== user.id ||
+        purchaseChargeCents(reqRow.purchase_budget_eur) !== purchaseCents
+      ) {
+        await stripe.paymentIntents.cancel(pi.id).catch(() => {});
+        return fail('payment_mismatch');
+      }
+      requestId = reqRow.id;
+    }
+
     const listed = priceBreakdown(Number(trip.compensation_min)).total;
-    const amount = roundEuros(pi.amount / 100);
+    const amount = roundEuros((pi.amount - purchaseCents) / 100);
     const err = checkSenderOffer(amount, listed);
     if (err) {
       // The listing moved between pricing and here, or the intent was forged.
@@ -150,6 +176,7 @@ export async function POST(req: NextRequest) {
         sender_id: user.id,
         traveler_user_id: trip.user_id,
         traveler_trip_id: trip.id,
+        shipping_request_id: requestId,
         item_category: body.item_category,
         item_title: body.item_title?.trim() || null,
         item_description: body.item_description || null,

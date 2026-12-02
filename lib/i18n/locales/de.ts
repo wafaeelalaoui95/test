@@ -323,7 +323,7 @@ export const de: Translations = {
   send_placeholder_from: "Abflugort wählen",
   send_placeholder_to: "Zielort wählen",
   send_label_date: "Wunschdatum",
-  send_item_title: "Was senden Sie?",
+  send_item_title: "Was senden / erhalten Sie?",
   send_item_name_label: "Bezeichnung des Pakets",
   send_item_name_placeholder: "z. B. Hausschlüssel, Geburtsurkunde, Medikamente…",
   send_label_description: "Beschreibung",
