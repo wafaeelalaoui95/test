@@ -24,8 +24,21 @@ import {
   bookingConfirmedSenderEmail,
   bookingConfirmedTravelerEmail,
   proposalDeclinedTravelerEmail,
+  bookingDeclinedSenderEmail,
 } from '@/lib/email/templates';
+import { getSiteUrl } from '@/lib/site-url';
 export const dynamic = 'force-dynamic';
+
+// ITEM_CATEGORIES holds translation keys; a server route has no locale, so
+// the sender-facing email needs its own French words (same as trip/cancel).
+const DECLINE_CATEGORY_LABEL: Record<string, string> = {
+  documents: 'vos documents',
+  cles: 'vos clés',
+  vetements: 'vos vêtements',
+  electronique: 'vos appareils électroniques',
+  petits_objets: 'votre colis',
+  otc: 'vos médicaments',
+};
 
 type NotifyPayload = {
   event:
@@ -33,7 +46,8 @@ type NotifyPayload = {
     | 'traveler-got-booking'
     | 'booking-confirmed-sender'
     | 'booking-confirmed-traveler'
-    | 'proposal-declined';
+    | 'proposal-declined'
+    | 'booking-declined-sender';
   bookingId: string;
 };
 
@@ -66,7 +80,7 @@ export async function POST(req: Request) {
    const { data: booking, error: bookingErr } = await supabase
       .from('booking_intents')
       .select(
-        'id, sender_id, traveler_user_id, traveler_trip_id, pickup_city, destination_city, proposed_price, item_title, item_category, item_description, shipping_request_id, initiated_by, pickup_code, delivery_code'
+        'id, sender_id, traveler_user_id, traveler_trip_id, pickup_city, destination_city, proposed_price, item_title, item_category, item_description, shipping_request_id, initiated_by, pickup_code, delivery_code, status, payment_intent_id'
       )
       .eq('id', body.bookingId)
       .maybeSingle();
@@ -114,7 +128,9 @@ export async function POST(req: Request) {
     // auth.users; that's why we use the service-role client above).
     // Decide who receives this email based on the event
     const recipientId =
-      body.event === 'sender-got-proposal' || body.event === 'booking-confirmed-sender'
+      body.event === 'sender-got-proposal' ||
+      body.event === 'booking-confirmed-sender' ||
+      body.event === 'booking-declined-sender'
         ? booking.sender_id
         : travelerId;
 
@@ -242,6 +258,75 @@ export async function POST(req: Request) {
         });
       } catch (e: any) {
         console.error('[notify] proposal_declined notification failed:', e?.message);
+      }
+    } else if (body.event === 'booking-declined-sender') {
+      // The traveller declined a booking request. Only the traveller can
+      // trigger it, and only once the booking really is cancelled, so this
+      // cannot be used to send a sender a false "declined" email.
+      if (user.id !== travelerId || booking.status !== 'cancelled') {
+        return NextResponse.json({ ok: false, reason: 'not_declined' }, { status: 403 });
+      }
+      const itemWords = booking.item_title?.trim();
+      const itemLabel = itemWords
+        ? `« ${itemWords} »`
+        : DECLINE_CATEGORY_LABEL[booking.item_category] || 'votre colis';
+
+      // Other open trips on the same route, so "find another" has something
+      // in it. Never the traveller who just said no, never the sender's own.
+      const today = new Date().toISOString().slice(0, 10);
+      const { data: altTrips } = await supabase
+        .from('traveler_trips')
+        .select('id, user_id, departure_city, arrival_city, departure_date, compensation_min')
+        .eq('status', 'open')
+        .eq('departure_city', booking.pickup_city)
+        .eq('arrival_city', booking.destination_city)
+        .gte('departure_date', today)
+        .neq('user_id', travelerId)
+        .neq('user_id', booking.sender_id)
+        .order('departure_date', { ascending: true })
+        .limit(3);
+      const altIds = Array.from(new Set((altTrips ?? []).map((t: any) => t.user_id)));
+      const { data: altProfiles } = altIds.length
+        ? await supabase.from('profiles').select('id, full_name').in('id', altIds)
+        : { data: [] as any[] };
+      const altName = new Map((altProfiles ?? []).map((p: any) => [p.id, p.full_name]));
+
+      template = bookingDeclinedSenderEmail({
+        senderFirstName: firstName(senderProfile?.full_name),
+        travelerFirstName: firstName(travelerProfile?.full_name),
+        itemLabel,
+        pickupCity: booking.pickup_city,
+        destinationCity: booking.destination_city,
+        holdReleased: !!booking.payment_intent_id,
+        alternatives: (altTrips ?? []).map((t: any) => ({
+          travelerFirstName: firstName(altName.get(t.user_id)),
+          departureCity: t.departure_city,
+          arrivalCity: t.arrival_city,
+          departureDate: new Intl.DateTimeFormat('fr-FR', {
+            day: 'numeric',
+            month: 'short',
+          }).format(new Date(t.departure_date)),
+          compensationMin: t.compensation_min,
+        })),
+        searchUrl:
+          `${getSiteUrl()}/envoyer?from=${encodeURIComponent(booking.pickup_city)}` +
+          `&to=${encodeURIComponent(booking.destination_city)}`,
+      });
+
+      // In-app too, best-effort like the other notifications here.
+      try {
+        await supabase.from('notifications').insert({
+          user_id: recipientId,
+          type: 'booking_declined',
+          title: `Demande refusée · ${booking.pickup_city} → ${booking.destination_city}`,
+          body: `${firstName(travelerProfile?.full_name) ?? 'Le voyageur'} ne pourra pas transporter ${itemLabel}. ${
+            booking.payment_intent_id ? 'Aucun montant ne vous a été prélevé.' : 'Rien ne vous a été facturé.'
+          }`,
+          link: '/envoyer',
+          related_booking_id: booking.id,
+        });
+      } catch (e: any) {
+        console.error('[notify] booking_declined notification failed:', e?.message);
       }
     } else {
       return NextResponse.json({ ok: false, reason: 'unknown_event' });

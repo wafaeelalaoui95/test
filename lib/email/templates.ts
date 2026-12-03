@@ -1272,6 +1272,121 @@ export function proposalDeclinedTravelerEmail(input: {
 }
 
 // =============================================================================
+// 12. Sender: the traveller declined their booking request
+// =============================================================================
+// The traveller said no before accepting. Until this existed the sender was
+// told nothing: the request just went grey in /me. The card hold was released
+// by /api/stripe/cancel, so the first reassurance is that nothing was taken.
+export function bookingDeclinedSenderEmail(input: {
+  senderFirstName: string | null;
+  travelerFirstName: string | null;
+  /** Already French and ready for a sentence: « Livres » or "votre colis". */
+  itemLabel: string;
+  pickupCity: string;
+  destinationCity: string;
+  /** true when a card authorisation existed and has been released. */
+  holdReleased: boolean;
+  alternatives: Array<{
+    travelerFirstName: string | null;
+    departureCity: string;
+    arrivalCity: string;
+    departureDate: string;
+    compensationMin: number;
+  }>;
+  searchUrl: string;
+}) {
+  const hello = greet(input.senderFirstName);
+  const travelerName = input.travelerFirstName || 'Le voyageur';
+  const route = `${input.pickupCity} → ${input.destinationCity}`;
+
+  const moneyStrong = input.holdReleased
+    ? 'Aucun montant ne vous a été prélevé.'
+    : 'Rien ne vous a été facturé.';
+  const moneyRest = input.holdReleased
+    ? ' L’autorisation sur votre carte a été levée : si votre banque l’affiche encore, elle disparaîtra d’ici quelques jours.'
+    : '';
+  const moneyLine = moneyStrong + moneyRest;
+
+  const alternativesBlock = input.alternatives.length
+    ? `
+    <p style="margin:28px 0 12px;font-size:15px;font-weight:600;color:${BRAND.ink};">
+      ${input.alternatives.length === 1 ? 'Un autre voyageur sur votre trajet' : 'D’autres voyageurs sur votre trajet'}
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-bottom:20px;">
+      ${input.alternatives
+        .map(
+          (alt) => `
+      <tr>
+        <td style="padding:0 0 8px;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${BRAND.lavenderLight};border-radius:12px;">
+            <tr>
+              <td style="padding:14px 18px;">
+                <p style="margin:0 0 4px;font-size:15px;font-weight:600;color:${BRAND.ink};">
+                  ${escapeHtml(alt.departureCity)} → ${escapeHtml(alt.arrivalCity)}
+                </p>
+                <p style="margin:0;font-size:13px;color:${BRAND.inkSoft};">
+                  ${escapeHtml(alt.travelerFirstName || 'Un voyageur')} · ${escapeHtml(alt.departureDate)} · à partir de ${eur(alt.compensationMin)}
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>`
+        )
+        .join('')}
+    </table>`
+    : `
+    <p style="margin:28px 0 20px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      Aucun autre voyageur n’est inscrit sur le trajet ${escapeHtml(route)} pour le moment. De nouveaux trajets sont publiés chaque jour, et vous pouvez aussi publier votre colis sous forme de demande pour que le prochain voyageur qui part dans cette direction vous trouve.
+    </p>`;
+
+  const content = `
+    <p style="margin:0 0 8px;font-size:13px;color:${BRAND.lavender};font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">Demande refusée</p>
+    <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;color:${BRAND.ink};letter-spacing:-0.01em;line-height:1.3;">
+      ${escapeHtml(travelerName)} ne pourra pas transporter ${escapeHtml(input.itemLabel)}
+    </h1>
+    <p style="margin:0 0 12px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      ${escapeHtml(hello)}<br>
+      Votre demande de réservation sur le trajet ${escapeHtml(route)} n’a pas été acceptée.
+    </p>
+    <p style="margin:0 0 8px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      <strong style="color:${BRAND.ink};">${escapeHtml(moneyStrong)}</strong>${escapeHtml(moneyRest)}
+    </p>
+    <p style="margin:0 0 4px;font-size:14px;color:${BRAND.inkMuted};line-height:1.6;">
+      Les voyageurs ont parfois peu de place, un changement de programme ou une contrainte sur le type d’objet. Cela ne remet pas en cause votre profil.
+    </p>
+    ${alternativesBlock}
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+      <tr>
+        <td style="background:${BRAND.ink};border-radius:999px;">
+          <a href="${input.searchUrl}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
+            Trouver un autre voyageur
+          </a>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const altText = input.alternatives.length
+    ? '\n\nD’autres voyageurs sur votre trajet :\n' +
+      input.alternatives
+        .map(
+          (a) =>
+            `- ${a.departureCity} → ${a.arrivalCity}, ${a.departureDate}, ${
+              a.travelerFirstName || 'un voyageur'
+            }, à partir de ${eur(a.compensationMin)}`
+        )
+        .join('\n')
+    : `\n\nAucun autre voyageur n’est inscrit sur le trajet ${route} pour le moment. De nouveaux trajets sont publiés chaque jour.`;
+
+  return {
+    subject: `Demande refusée · ${route}`,
+    html: wrapHtml(content, `${travelerName} ne pourra pas transporter votre colis : voici la suite`),
+    text: `${hello}\n\nVotre demande de réservation sur le trajet ${route} n’a pas été acceptée par ${travelerName}.\n\n${moneyLine}\n\nLes voyageurs ont parfois peu de place, un changement de programme ou une contrainte sur le type d’objet. Cela ne remet pas en cause votre profil.${altText}\n\nTrouver un autre voyageur : ${input.searchUrl}\n\n— L’équipe Jibly`,
+  };
+}
+
+// =============================================================================
 // Sender: a traveller has posted a trip on (or near) their route
 // =============================================================================
 // Queued when a trip is published, sent only after the operator approves it on

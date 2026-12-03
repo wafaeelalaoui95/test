@@ -184,6 +184,7 @@ export function NotificationsDropdown() {
       case 'proposal_accepted':
         return '🎉';
       case 'proposal_declined':
+      case 'booking_declined':
         return '✕';
       case 'delivery_proof_uploaded':
         return '📸';

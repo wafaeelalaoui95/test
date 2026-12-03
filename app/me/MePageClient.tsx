@@ -269,6 +269,15 @@ export default function MyPage(
         console.warn(`Stripe ${endpoint} error:`, e);
       }
     }
+    // Tell the sender the traveller said no (email + in-app). Without this
+    // the sender heard nothing and only saw the request go grey in /me.
+    if (status === 'cancelled') {
+      fetch('/api/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: 'booking-declined-sender', bookingId: id }),
+      }).catch((e) => console.warn('[me] decline notify failed:', e));
+    }
     setIncomingIntents((prev) => prev.map((it) => (it.id === id ? { ...it, status } : it)));
   }
 

@@ -102,6 +102,7 @@ export default function NotificationsPageClient({
       case 'booking_accepted': return '✓';
       case 'proposal_accepted': return '🎉';
       case 'proposal_declined': return '✕';
+      case 'booking_declined': return '✕';
       case 'delivery_proof_uploaded': return '📸';
       case 'receipt_confirmed': return '💰';
       case 'matching_trip_available': return '✈️';
