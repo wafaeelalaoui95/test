@@ -121,7 +121,7 @@ create table if not exists public.shipping_requests (
   destination_city        text not null,
   recipient_name          text,
   desired_delivery_date   date not null,
-  budget                  integer not null check (budget >= 0),
+  budget                  numeric(10,2) not null check (budget >= 0),
   weight_kg               numeric(5,2),
   urgency_level           text not null default 'standard' check (urgency_level in ('standard','rapide','urgent')),
   prescription_url        text,
