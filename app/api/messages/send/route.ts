@@ -104,27 +104,27 @@ export async function POST(req: NextRequest) {
   const shouldSendEmail = now - lastSent > cooldownMs;
 
   if (shouldSendEmail) {
-    // Run email + cooldown update in the background. We do NOT await
-    // because the user's reply UX shouldn't depend on Resend latency.
-    // Errors are logged server-side.
-    sendNotificationEmail({
-      recipientId,
-      senderId: user.id,
-      conversationId,
-      bookingIntentId: conv.booking_intent_id,
-      body: body.trim(),
-    })
-      .then(async (sent) => {
-        if (sent) {
-          await supabase
-            .from('conversations')
-            .update({ [lastEmailField]: new Date().toISOString() })
-            .eq('id', conversationId);
-        }
-      })
-      .catch((e) => {
-        console.warn('[messages/send] email failed:', e);
+    // Awaited on purpose. This used to run in the background after the
+    // response, but Vercel freezes a serverless function as soon as it has
+    // answered, so the email was usually never sent. A second of latency on
+    // "send" is the price of the recipient actually hearing about it.
+    try {
+      const sent = await sendNotificationEmail({
+        recipientId,
+        senderId: user.id,
+        conversationId,
+        bookingIntentId: conv.booking_intent_id,
+        body: body.trim(),
       });
+      if (sent) {
+        await supabase
+          .from('conversations')
+          .update({ [lastEmailField]: new Date().toISOString() })
+          .eq('id', conversationId);
+      }
+    } catch (e) {
+      console.warn('[messages/send] email failed:', e);
+    }
   }
 
   return NextResponse.json({ message: inserted });

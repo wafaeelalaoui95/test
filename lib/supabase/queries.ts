@@ -1193,12 +1193,16 @@ export async function updateBookingIntentStatus(
   intentId: string,
   status: 'confirmed' | 'cancelled'
 ): Promise<void> {
-  const { error } = await withTimeout(
+  // Only rows not already in this status: accepting twice must not send the
+  // confirmation emails twice.
+  const { data: changed, error } = await withTimeout(
     Promise.resolve(
       supabase
         .from('booking_intents')
         .update({ status })
         .eq('id', intentId)
+        .neq('status', status)
+        .select('id')
     ),
     8000,
     'Update intent status'
@@ -1206,7 +1210,7 @@ export async function updateBookingIntentStatus(
   if (error) throw error;
 
   // Fire-and-forget: confirmation emails with respective codes.
-  if (status === 'confirmed') {
+  if (status === 'confirmed' && (changed?.length ?? 0) > 0) {
     fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

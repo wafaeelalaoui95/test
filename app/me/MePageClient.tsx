@@ -4517,6 +4517,14 @@ function RequestDetailsModal({
           <TravelerPriceDecision booking={intent} senderName={senderName} onDone={onClose} />
         ) : intent.status === 'pending' && intent.price_pending_by === 'traveler' ? (
           <p className="text-[13px] text-ink-500 text-center py-2">⏳ {t.neg_waiting_sender}</p>
+        ) : intent.status !== 'pending' ? (
+          // Already answered. Reopening it (from a notification or an email
+          // link) used to show Accept / Refuse again: accepting twice sent
+          // every confirmation email twice, and Refuse could cancel a booking
+          // that was already confirmed.
+          <p className="text-[13px] text-ink-500 text-center py-2">
+            {intent.status === 'confirmed' ? `✓ ${t.me2_status_accepted}` : `✕ ${t.me2_status_declined}`}
+          </p>
         ) : (
         <>
         <label className="flex items-start gap-2.5 cursor-pointer mb-5">
