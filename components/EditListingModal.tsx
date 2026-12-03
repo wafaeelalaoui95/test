@@ -385,7 +385,9 @@ export function EditListingModal({
     const num = (s: string) => (s.trim() === '' ? null : Number(s));
     if (trip) {
       return {
-        compensation_min: Number(price),
+        // compensation_min is an integer column: a traveller typing 22.5
+        // would otherwise get a database error.
+        compensation_min: Math.round(Number(price)),
         departure_date: date,
         arrival_date: arrival || null,
         available_weight_kg: num(weight),

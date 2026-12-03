@@ -1387,7 +1387,7 @@ function InstantProposeModal({
           user_id: travelerId,
           ...(tripFields as Required<Pick<TravelerTripRow, 'departure_country' | 'departure_city' | 'arrival_country' | 'arrival_city' | 'departure_date'>>),
           arrival_date: null,
-          compensation_min: request.budget,
+          compensation_min: Math.round(request.budget), // integer column; budget can hold cents
           compensation_max: null,
           available_weight_kg: null,
           available_space: 'pochette',
