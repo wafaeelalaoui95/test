@@ -38,7 +38,7 @@ const SECTIONS: { id: SectionId; label: string; hint: string; Component: Compone
   { id: 'campaigns', label: 'Campagnes', hint: 'Liens influenceurs', Component: AdminCampaigns },
   { id: 'money', label: 'Argent & avis', hint: 'Fonds détenus, avis', Component: AdminOverview },
   { id: 'refund', label: 'Rembourser', hint: 'Une réservation', Component: AdminRefund },
-  { id: 'broadcast', label: 'E-mail à tous', hint: 'Rappel : vos vols', Component: AdminBroadcast },
+  { id: 'broadcast', label: 'E-mail à tous', hint: 'Spécial fêtes', Component: AdminBroadcast },
 ];
 
 const STORAGE_KEY = 'jibly_admin_section';

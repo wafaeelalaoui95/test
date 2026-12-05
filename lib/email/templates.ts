@@ -1710,6 +1710,73 @@ export function tripReminderBroadcastEmail(input: {
 }
 
 // =============================================================================
+// Every member: winter holidays — "vous partez pour les fêtes ?"
+// =============================================================================
+// Sent from /admin → "E-mail à tous" since 2026-12-05 (lib/broadcast.ts).
+// Same audience and unsubscribe rules as tripReminderBroadcastEmail.
+// Speaks to both sides: travellers (add your flight) and senders (a gift to
+// send home before the holidays).
+export function winterHolidaysBroadcastEmail(input: {
+  firstName: string | null;
+  unsubscribeUrl: string;
+}) {
+  const tripUrl = `${BASE_URL}/voyager`;
+  const sendUrl = `${BASE_URL}/envoyer`;
+  const fr = {
+    hello: greet(input.firstName),
+    eyebrow: 'Spécial fêtes ❄️',
+    title: 'Les vacances d’hiver approchent : vous partez ?',
+    preheader: 'Vos kilos en trop peuvent faire des heureux pour les fêtes.',
+    p1: 'Les fêtes de fin d’année arrivent à grands pas, et avec elles les valises, les retrouvailles et les cadeaux pour toute la famille. 🎄',
+    travelTitle: 'Vous prenez l’avion pendant les vacances ?',
+    travelBody:
+      'Enregistrez votre vol sur Jibly dès maintenant, même s’il n’est que dans quelques semaines. Les expéditeurs qui cherchent quelqu’un sur votre route pourront vous confier un document ou un petit colis, et vos kilos inutilisés vous rapporteront un petit bonus pour les fêtes.',
+    travelCta: 'Ajouter mon vol',
+    sendTitle: 'Un cadeau à faire parvenir à un proche ?',
+    sendBody:
+      'C’est le bon moment : beaucoup de voyageurs partent en décembre. Trouvez un trajet vers la bonne ville et faites voyager votre cadeau avec quelqu’un qui y va déjà.',
+    sendCta: 'Envoyer un colis',
+    wish: 'Toute l’équipe Jibly vous souhaite de très belles fêtes et de bons voyages ! ✨',
+  };
+
+  const p = (t: string, extra = '') =>
+    `<p style="margin:0 0 12px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;${extra}">${escapeHtml(t)}</p>`;
+  const block = (title: string, body: string, cta: string, url: string, dark: boolean) => `
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${BRAND.lavenderLight};border-radius:12px;margin:0 0 14px;">
+      <tr>
+        <td style="padding:18px 20px;">
+          <p style="margin:0 0 6px;font-size:16px;font-weight:700;color:${BRAND.ink};line-height:1.4;">${escapeHtml(title)}</p>
+          <p style="margin:0 0 14px;font-size:14px;color:${BRAND.inkSoft};line-height:1.6;">${escapeHtml(body)}</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td style="background:${dark ? BRAND.ink : '#ffffff'};border-radius:999px;${dark ? '' : `border:1px solid ${BRAND.ink};`}">
+                <a href="${url}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:600;color:${dark ? '#ffffff' : BRAND.ink};text-decoration:none;">${escapeHtml(cta)}</a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>`;
+
+  const content = `
+    <p style="margin:0 0 8px;font-size:13px;color:${BRAND.lavender};font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">${escapeHtml(fr.eyebrow)}</p>
+    <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;color:${BRAND.ink};letter-spacing:-0.01em;line-height:1.3;">${escapeHtml(fr.title)}</h1>
+    ${p(fr.hello)}
+    ${p(fr.p1, 'margin-bottom:20px;')}
+    ${block(fr.travelTitle, fr.travelBody, fr.travelCta, tripUrl, true)}
+    ${block(fr.sendTitle, fr.sendBody, fr.sendCta, sendUrl, false)}
+    ${p(fr.wish, 'margin-top:20px;')}
+    <p style="margin:0;font-size:15px;color:${BRAND.inkSoft};">— L’équipe Jibly</p>
+  `;
+
+  return {
+    subject: 'Les vacances d’hiver approchent ✈️ Vous partez pour les fêtes ?',
+    html: wrapHtml(content, fr.preheader, 'fr', input.unsubscribeUrl),
+    text: `${fr.hello}\n\n${fr.title}\n\n${fr.p1}\n\n${fr.travelTitle}\n${fr.travelBody}\n${fr.travelCta} : ${tripUrl}\n\n${fr.sendTitle}\n${fr.sendBody}\n${fr.sendCta} : ${sendUrl}\n\n${fr.wish}\n\n— L’équipe Jibly\n\nSe désabonner de ces rappels : ${input.unsubscribeUrl}`,
+  };
+}
+
+// =============================================================================
 // Sender: a booking whose payment was started but never finished
 // =============================================================================
 // Sent by hand from /admin → « Paiements non finalisés », once per person.

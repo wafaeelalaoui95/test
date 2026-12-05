@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Send, Mail } from 'lucide-react';
 
 // =============================================================================
-// AdminBroadcast — « Ajoutez vos prochains vols », à tous les membres
+// AdminBroadcast — « Les vacances d’hiver approchent », à tous les membres
 // =============================================================================
 // Shows how many members would receive it and who is left out, a preview, a
 // test send to the operator, then the send to everyone. See lib/broadcast.ts.
@@ -111,9 +111,9 @@ export function AdminBroadcast() {
 
   return (
     <div className="max-w-3xl">
-      <h3 className="text-[15px] font-semibold text-ink-600 mb-1">E-mail à tous : « Ajoutez vos prochains vols »</h3>
+      <h3 className="text-[15px] font-semibold text-ink-600 mb-1">E-mail à tous : « Les vacances d’hiver approchent »</h3>
       <p className="text-[13px] text-ink-400 leading-relaxed mb-4">
-        Rappelle à chaque membre d’enregistrer tous ses prochains vols. Part seulement quand vous cliquez,
+        Souhaite de belles fêtes à chaque membre : les voyageurs ajoutent leur vol, les expéditeurs envoient un cadeau. Part seulement quand vous cliquez,
         avec un lien de désabonnement en bas.
       </p>
 

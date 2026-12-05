@@ -1,11 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { tripReminderBroadcastEmail } from '@/lib/email/templates';
+import { winterHolidaysBroadcastEmail } from '@/lib/email/templates';
 import { unsubscribeApiUrl, unsubscribePageUrl } from '@/lib/unsubscribe';
 import { formatName } from '@/lib/utils';
 
 // =============================================================================
-// E-mail to every member — "ajoutez vos prochains vols"
+// E-mail to every member — currently "les vacances d’hiver approchent"
 // =============================================================================
 // Sent by hand from /admin → "E-mail à tous". Never by a cron.
 //
@@ -18,7 +18,10 @@ import { formatName } from '@/lib/utils';
 //   - one run at a time, and not twice within an hour: a double click must not
 //     e-mail every member twice. Each run is a row in email_broadcasts.
 
-export const BROADCAST_KIND = 'trip_reminder';
+// The e-mail sent is winterHolidaysBroadcastEmail since 2026-12-05 (was
+// tripReminderBroadcastEmail, kind 'trip_reminder'). A new kind keeps its
+// history and its one-hour guard apart from the old reminder.
+export const BROADCAST_KIND = 'winter_holidays';
 const BATCH = 100; // Resend batch limit
 const PAUSE_MS = 600; // Resend allows ~2 requests a second
 
@@ -81,7 +84,7 @@ export async function findAudience(admin: SupabaseClient): Promise<Audience> {
 }
 
 function emailFor(r: Recipient) {
-  const t = tripReminderBroadcastEmail({ firstName: r.firstName, unsubscribeUrl: unsubscribePageUrl(r.userId) });
+  const t = winterHolidaysBroadcastEmail({ firstName: r.firstName, unsubscribeUrl: unsubscribePageUrl(r.userId) });
   return {
     from: FROM_EMAIL,
     to: r.email,
@@ -97,7 +100,7 @@ function emailFor(r: Recipient) {
 
 /** The exact e-mail, for the preview in /admin. */
 export function previewEmail(firstName: string | null) {
-  return tripReminderBroadcastEmail({ firstName, unsubscribeUrl: '#' });
+  return winterHolidaysBroadcastEmail({ firstName, unsubscribeUrl: '#' });
 }
 
 /** One copy to one person (the operator's test). */
