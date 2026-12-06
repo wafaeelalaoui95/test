@@ -86,13 +86,21 @@ export function DisputeModal({
     setBusy(true);
     setError(null);
     try {
-      await browser.createDispute({
+      const dispute = await browser.createDispute({
         bookingId,
         reporterId,
         reportedUserId,
         category: category as any,
         description: description.trim(),
       });
+      // E-mail the operator (with both parties' contact details). Best-effort:
+      // the dispute is already saved and visible in /admin either way.
+      fetch('/api/dispute/notify-admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ disputeId: dispute.id }),
+        keepalive: true,
+      }).catch((e) => console.warn('[dispute] admin notify failed:', e));
       onSuccess();
       // Reset
       setCategory('');

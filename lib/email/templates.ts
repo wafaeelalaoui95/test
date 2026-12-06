@@ -1831,3 +1831,69 @@ export function unfinishedPaymentEmail(input: {
       .join('\n')}\n\n${help}\n\n${cta} : ${url}\n\n${bye}\nL’équipe Jibly`,
   };
 }
+
+// =============================================================================
+// Operator: a member reported a problem on a booking
+// =============================================================================
+// Sent to the operator (never to a member) by /api/dispute/notify-admin the
+// moment a dispute is filed. Until 2026-12-06 a dispute only appeared in
+// /admin, so nobody knew to look. It carries both parties' contact details so
+// the operator can write to them straight from the email.
+export type DisputeParty = {
+  role: 'Expéditeur' | 'Voyageur';
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+};
+
+export function disputeOpenedAdminEmail(input: {
+  categoryLabel: string;
+  description: string | null;
+  reporter: DisputeParty;
+  reported: DisputeParty;
+  pickupCity: string | null;
+  destinationCity: string | null;
+  proposedPrice: number | null;
+  bookingId: string;
+}) {
+  const adminUrl = `${BASE_URL}/admin`;
+  const route =
+    input.pickupCity && input.destinationCity
+      ? `${input.pickupCity} → ${input.destinationCity}`
+      : 'trajet inconnu';
+  const subject = `Litige ouvert · ${input.categoryLabel} · ${route}`;
+
+  const partyHtml = (title: string, x: DisputeParty) => `
+    <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:${BRAND.ink};text-transform:uppercase;letter-spacing:0.04em;">${escapeHtml(title)}</p>
+    <p style="margin:0 0 16px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      ${escapeHtml(x.name || 'Nom inconnu')} (${escapeHtml(x.role.toLowerCase())})<br/>
+      ${x.email ? `<a href="mailto:${escapeHtml(x.email)}" style="color:${BRAND.lavender};font-weight:600;">${escapeHtml(x.email)}</a>` : 'E-mail introuvable'}
+      ${x.phone ? `<br/><a href="tel:${escapeHtml(x.phone)}" style="color:${BRAND.lavender};">${escapeHtml(x.phone)}</a>` : ''}
+    </p>`;
+  const partyText = (title: string, x: DisputeParty) =>
+    `${title}\n${x.name || 'Nom inconnu'} (${x.role.toLowerCase()})\n${x.email || 'E-mail introuvable'}${x.phone ? `\n${x.phone}` : ''}`;
+
+  const desc = input.description?.trim() || '(aucune description)';
+  const price = input.proposedPrice != null ? eur(input.proposedPrice) : '—';
+  const who1 = 'Client à contacter (a signalé le problème)';
+  const who2 = 'Autre partie (signalée)';
+  const hold = `Réservation ${input.bookingId} — le versement au voyageur est bloqué tant que le litige n’est pas réglé.`;
+
+  const content = `
+    <h1 style="margin:0 0 16px;font-size:20px;font-weight:700;color:${BRAND.alert};line-height:1.3;">Un litige vient d’être ouvert</h1>
+    <p style="margin:0 0 16px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      <strong style="color:${BRAND.ink};">${escapeHtml(input.categoryLabel)}</strong> · ${escapeHtml(route)} · ${escapeHtml(price)}
+    </p>
+    <div style="margin:0 0 20px;padding:14px 16px;background:${BRAND.alertBg};border-radius:12px;font-size:15px;color:${BRAND.ink};line-height:1.6;white-space:pre-wrap;">${escapeHtml(desc)}</div>
+    ${partyHtml(who1, input.reporter)}
+    ${partyHtml(who2, input.reported)}
+    <p style="margin:0 0 8px;font-size:13px;color:${BRAND.inkMuted};">${escapeHtml(hold)}</p>
+    <p style="margin:16px 0 0;"><a href="${adminUrl}" style="color:${BRAND.lavender};font-weight:600;text-decoration:underline;">Ouvrir /admin</a></p>
+  `;
+
+  return {
+    subject,
+    html: wrapHtml(content, `${input.reporter.name || 'Un membre'} a signalé : ${input.categoryLabel}`),
+    text: `Un litige vient d’être ouvert\n\n${input.categoryLabel} · ${route} · ${price}\n\n${desc}\n\n${partyText(who1, input.reporter)}\n\n${partyText(who2, input.reported)}\n\n${hold}\n\nOuvrir /admin : ${adminUrl}`,
+  };
+}
