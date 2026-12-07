@@ -208,28 +208,9 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Tell both sides something happened. Best-effort: the notifications table is
-  // managed outside this repo's migrations.
-  if (settled) {
-    try {
-      const line =
-        body.status === 'closed'
-          ? 'Your report has been closed.'
-          : 'A decision has been made on your report.';
-      await admin.from('notifications').insert(
-        [dispute.reporter_id, dispute.reported_user_id].filter(Boolean).map((id: string) => ({
-          user_id: id,
-          type: 'dispute_settled',
-          title: 'Report reviewed',
-          body: line,
-          link: `/me?booking=${dispute.booking_intent_id}`,
-          related_booking_id: dispute.booking_intent_id,
-        }))
-      );
-    } catch (e: any) {
-      console.error('[admin/disputes] notification failed:', e?.message);
-    }
-  }
+  // No in-app notification to either party on purpose: the operator answers
+  // members personally by e-mail, and a generic "report reviewed" line only
+  // confuses them (the reported side never knew there was a report).
 
   console.log(
     `[admin/disputes] ${body.disputeId} → ${body.status} by ${userId}${
