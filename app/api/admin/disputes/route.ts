@@ -4,6 +4,8 @@ import { getAdminClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/admin';
 import { transferToTraveler } from '@/lib/stripe/payout';
 import { getStripe } from '@/lib/stripe/server';
+import { isAccountPayable, syncConnectAccount } from '@/lib/stripe/connect';
+import type Stripe from 'stripe';
 import { isDisputeSettled } from '@/lib/disputes';
 
 /**
@@ -314,6 +316,28 @@ async function payTravelerNow(
     if (error) return { state: 'failed', detail: error.message };
   }
 
+  // Ask Stripe, not the profile. transferToTraveler reads the cached
+  // profiles.stripe_payouts_enabled flag, which is only as fresh as the last
+  // account.updated webhook — and a stale `false` showed an operator « compte
+  // Stripe pas fini » for a traveller Stripe itself listed as enabled. Re-read
+  // the account and re-sync the flag first, and if it really is not payable,
+  // say exactly what Stripe is waiting for.
+  if (booking.traveler_user_id) {
+    const { data: traveler } = await admin
+      .from('profiles')
+      .select('stripe_account_id')
+      .eq('id', booking.traveler_user_id)
+      .maybeSingle();
+    if (!traveler?.stripe_account_id) {
+      return { state: 'held', detail: 'aucun compte Stripe enregistré sur le profil du voyageur' };
+    }
+    const account = await getStripe().accounts.retrieve(traveler.stripe_account_id);
+    await syncConnectAccount(account);
+    if (!isAccountPayable(account)) {
+      return { state: 'held', detail: whyNotPayable(account) };
+    }
+  }
+
   // transferToTraveler re-checks everything that matters (already paid, live
   // dispute, payout account) and reports those as values, never throws.
   const pi = booking.payment_intent_id
@@ -339,6 +363,18 @@ async function payTravelerNow(
     return { state: 'held', detail: HELD_REASONS[result.reason] ?? result.reason };
   }
   return { state: 'failed', detail: result.reason };
+}
+
+/** isAccountPayable's checks, in words, with the account id to look it up. */
+function whyNotPayable(account: Stripe.Account): string {
+  const reasons: string[] = [];
+  const req = account.requirements;
+  if (account.payouts_enabled !== true) reasons.push('versements désactivés chez Stripe');
+  if (account.details_submitted !== true) reasons.push('formulaire Stripe pas envoyé');
+  if (req?.disabled_reason) reasons.push(`compte bloqué (${req.disabled_reason})`);
+  const due = [...new Set([...(req?.currently_due ?? []), ...(req?.past_due ?? [])])];
+  if (due.length) reasons.push(`Stripe demande : ${due.join(', ')}`);
+  return `compte Stripe ${account.id} pas payable — ${reasons.join(' ; ') || 'raison inconnue'}`;
 }
 
 function paymentStatusLabel(s: string | null | undefined): string {
