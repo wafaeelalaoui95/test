@@ -17,6 +17,6 @@ export const config = {
      *   verification depends on the byte-exact request body. Keeping
      *   middleware off that path removes any chance of it interfering.
      */
-    '/((?!_next/static|_next/image|favicon.ico|api/stripe/webhook|api/identity/webhook|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sw\\.js|offline\\.html|manifest\\.webmanifest|api/stripe/webhook|api/identity/webhook|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

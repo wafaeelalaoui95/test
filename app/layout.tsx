@@ -10,6 +10,7 @@ import { AuthProvider } from '@/lib/supabase/auth-provider';
 import { getSiteUrl } from '@/lib/site-url';
 import { SHARE_IMAGE } from '@/lib/seo';
 import { UtmCapture } from '@/components/UtmCapture';
+import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 
 const siteUrl = getSiteUrl();
 
@@ -38,6 +39,8 @@ export const metadata: Metadata = {
   title: { default: DEFAULT_TITLE, template: '%s | Jibly' },
   description: DEFAULT_DESCRIPTION,
   applicationName: 'Jibly',
+  // Installed on an iPhone home screen: open full-screen, named "Jibly".
+  appleWebApp: { capable: true, title: 'Jibly', statusBarStyle: 'default' },
   openGraph: {
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
@@ -77,6 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </I18nProvider>
         <Analytics />
         <UtmCapture />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );
