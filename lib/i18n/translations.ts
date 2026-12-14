@@ -1063,6 +1063,7 @@ export type Translations = {
   me2_status_new: string;
   me2_status_pending: string;
   me2_status_declined: string;
+  me2_status_expired: string;
   me2_decline: string;
   me2_pay: string;
   err_session_expired: string;
@@ -1143,6 +1144,7 @@ export type Translations = {
   // Cancelled booking — the sender's side. See CancelledBookingPanel.
   me2_cancelled_title: string;
   me2_cancelled_declined: string;
+  me2_cancelled_expired: string;
   me2_cancelled_reason_flight_cancelled: string;
   me2_cancelled_reason_plans_changed: string;
   me2_cancelled_reason_no_space: string;
@@ -2511,6 +2513,7 @@ export const translations: Record<Locale, Translations> = {
     me2_status_new: 'nouveau',
     me2_status_pending: 'en attente',
     me2_status_declined: 'refusée',
+    me2_status_expired: 'expirée',
     me2_decline: 'Refuser',
     me2_pay: 'Payer {amount}',
     err_session_expired: 'Votre session a expiré. Reconnectez-vous, puis réessayez.',
@@ -2590,6 +2593,7 @@ export const translations: Record<Locale, Translations> = {
     me2_cancel_note_shared: 'Ce message est transmis tel quel aux expéditeurs concernés.',
     me2_cancelled_title: '{name} ne peut plus transporter votre colis',
     me2_cancelled_declined: 'Demande déclinée par {name}',
+    me2_cancelled_expired: 'Offre expirée : le vol de {name} est parti avant une réponse.',
     me2_cancelled_reason_flight_cancelled:
       'Son vol a été annulé ou décalé par la compagnie.',
     me2_cancelled_reason_plans_changed: 'Cette personne ne fait plus ce voyage.',
@@ -3959,6 +3963,7 @@ export const translations: Record<Locale, Translations> = {
     me2_status_new: 'new',
     me2_status_pending: 'pending',
     me2_status_declined: 'declined',
+    me2_status_expired: 'expired',
     me2_decline: 'Decline',
     me2_pay: 'Pay {amount}',
     err_session_expired: 'Your session has expired. Please sign in again, then retry.',
@@ -4038,6 +4043,7 @@ export const translations: Record<Locale, Translations> = {
     me2_cancel_note_shared: 'This message is passed on to the senders as you write it.',
     me2_cancelled_title: '{name} can no longer carry your parcel',
     me2_cancelled_declined: 'Request declined by {name}',
+    me2_cancelled_expired: 'Offer expired: {name}’s flight left before it was answered.',
     me2_cancelled_reason_flight_cancelled:
       'Their flight was cancelled or moved by the airline.',
     me2_cancelled_reason_plans_changed: 'They are no longer making the trip.',

@@ -73,6 +73,7 @@ import { PurchaseReportBlock, PurchaseSummary } from '@/components/PurchaseRepor
 import { friendlyError, userMessage } from '@/lib/user-error';
 import { attestationStatement } from '@/lib/attestations';
 import { cn } from '@/lib/utils';
+import { hasTripDeparted } from '@/lib/trip-departure';
 import type { Translations } from '@/lib/i18n/translations';
 import type {
   ShippingRequestRow,
@@ -137,6 +138,8 @@ type IncomingIntent = {
   // Optional photo the sender attached. Shown before the traveler accepts —
   // that is the only moment it can change their mind.
   photo_url?: string | null;
+  // 'offer_expired': the trip left before anyone answered (lib/offer-expiry.ts).
+  cancellation_reason?: string | null;
   proposed_price: number;
   pickup_city: string;
   destination_city: string;
@@ -1396,6 +1399,7 @@ function StatItem({ label, value }: { label: string; value: string }) {
 // enriched with the sender's profile so I can see who I offered to help.
 type TravelerProposal = {
   id: string;
+  cancellation_reason?: string | null;
   sender_id: string;
   traveler_trip_id: string | null;
   item_category: string;
@@ -2180,6 +2184,9 @@ function IntentCard({
   const [showProofModal, setShowProofModal] = useState(false);
   const senderName = shortName(intent.sender_profile?.full_name) || t.me2_role_someone;
   const senderInitial = nameInitial(intent.sender_profile?.full_name);
+  // My flight has left: the request expired, nothing to accept.
+  const tripLeft =
+    intent.status === 'pending' && !!intent.traveler_trip?.departure_date && hasTripDeparted(intent.traveler_trip);
 
   async function handle(action: 'confirmed' | 'cancelled') {
     setBusy(action === 'confirmed' ? 'confirm' : 'cancel');
@@ -2216,12 +2223,17 @@ function IntentCard({
             <span className="text-[11px] text-mint-500 ms-1">✓ {t.me2_status_accepted}</span>
           )}
           {historic && !intent.delivery_proof_url && intent.status === 'cancelled' && (
-            <span className="text-[11px] text-ink-300 ms-1">✕ {t.me2_status_declined}</span>
+            <span className="text-[11px] text-ink-300 ms-1">
+              ✕ {intent.cancellation_reason === 'offer_expired' ? t.me2_status_expired : t.me2_status_declined}
+            </span>
           )}
         </div>
 
         {/* Actions inline on the right */}
-        {!historic && !showDeliverButton && (
+        {!historic && tripLeft && (
+          <span className="flex-shrink-0 text-[11px] text-ink-300">✕ {t.me2_status_expired}</span>
+        )}
+        {!historic && !showDeliverButton && !tripLeft && (
           <div className="flex-shrink-0 flex items-center gap-1.5">
             <button
               onClick={() => handle('cancelled')}
@@ -4523,7 +4535,9 @@ function RequestDetailsModal({
           // every confirmation email twice, and Refuse could cancel a booking
           // that was already confirmed.
           <p className="text-[13px] text-ink-500 text-center py-2">
-            {intent.status === 'confirmed' ? `✓ ${t.me2_status_accepted}` : `✕ ${t.me2_status_declined}`}
+            {intent.status === 'confirmed'
+              ? `✓ ${t.me2_status_accepted}`
+              : `✕ ${intent.cancellation_reason === 'offer_expired' ? t.me2_status_expired : t.me2_status_declined}`}
           </p>
         ) : (
         <>
@@ -4651,7 +4665,10 @@ function IntentCardInline({
   }
 
   // Only when it is my move: a counter I sent waits on the sender.
-  const showAccept = awaitingParty(intent) === 'traveler';
+  // Not once my flight has left: the request expired (lib/offer-expiry.ts).
+  const tripLeft =
+    intent.status === 'pending' && !!intent.traveler_trip?.departure_date && hasTripDeparted(intent.traveler_trip);
+  const showAccept = awaitingParty(intent) === 'traveler' && !tripLeft;
   const priceProposed = intent.status === 'pending' && intent.price_pending_by === 'sender';
   const waitingOnSender = intent.status === 'pending' && intent.price_pending_by === 'traveler';
   // Three distinct phases once accepted:
@@ -5178,7 +5195,7 @@ function ProposalCardInline({ proposal }: { proposal: TravelerProposal }) {
   const statusText = accepted
     ? `✓ ${t.me2_status_accepted}`
     : proposal.status === 'cancelled'
-      ? `✕ ${t.me2_status_declined}`
+      ? `✕ ${proposal.cancellation_reason === 'offer_expired' ? t.me2_status_expired : t.me2_status_declined}`
       : priceProposed
         ? `↔ ${t.neg_pill_price_proposed}`
         : proposal.price_pending_by === 'traveler'

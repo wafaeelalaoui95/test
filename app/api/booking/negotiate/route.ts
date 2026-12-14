@@ -13,6 +13,8 @@ import {
   roundEuros,
 } from '@/lib/negotiation';
 import { notifyNegotiation } from '@/lib/negotiation-notify';
+import { offerTripHasLeft } from '@/lib/offer-expiry';
+import { hasTripDeparted } from '@/lib/trip-departure';
 import { bookingPurchaseChargeCents, purchaseChargeCents } from '@/lib/purchase';
 
 /**
@@ -128,10 +130,10 @@ export async function POST(req: NextRequest) {
 
     const { data: trip } = await admin
       .from('traveler_trips')
-      .select('id, user_id, status, compensation_min, departure_city, arrival_city')
+      .select('id, user_id, status, compensation_min, departure_city, arrival_city, departure_date, flight_time, departure_country')
       .eq('id', body.tripId)
       .maybeSingle();
-    if (!trip || trip.status === 'cancelled' || trip.status === 'completed') {
+    if (!trip || trip.status === 'cancelled' || trip.status === 'completed' || hasTripDeparted(trip)) {
       await stripe.paymentIntents.cancel(pi.id).catch(() => {});
       return fail('trip_not_open', 409);
     }
@@ -221,6 +223,19 @@ export async function POST(req: NextRequest) {
     .eq('id', body.bookingIntentId)
     .maybeSingle();
   if (!b) return fail('Booking not found', 404);
+
+  // An offer dies with its flight: once the trip has left, nothing on it can
+  // be accepted, countered or paid (lib/offer-expiry.ts).
+  if (b.status === 'pending' && (await offerTripHasLeft(admin, b.traveler_trip_id))) {
+    if (body.action === 'sender-counter') {
+      // Release the hold just taken for this counter — only the caller's own.
+      const pi = await stripe.paymentIntents.retrieve(body.paymentIntentId).catch(() => null);
+      if (pi && pi.metadata?.userId === user.id && pi.status === 'requires_capture') {
+        await stripe.paymentIntents.cancel(pi.id).catch(() => {});
+      }
+    }
+    return fail('trip_not_open', 409);
+  }
 
   const isSender = b.sender_id === user.id;
   let isTraveler = b.traveler_user_id === user.id;

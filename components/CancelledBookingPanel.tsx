@@ -107,7 +107,10 @@ export function CancelledBookingPanel({
               {booking.item_title || (cat ? t[cat.labelKey] : booking.item_category)}
             </div>
             <div className="text-[13px] text-ink-400">
-              {t.me2_cancelled_declined.replace('{name}', travelerName)}
+              {(reason === 'offer_expired' ? t.me2_cancelled_expired : t.me2_cancelled_declined).replace(
+                '{name}',
+                travelerName
+              )}
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { getStripe } from '@/lib/stripe/server';
 import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { syncRequestVisibility } from '@/lib/listings';
 import { bookingPurchaseChargeCents } from '@/lib/purchase';
+import { offerTripHasLeft } from '@/lib/offer-expiry';
 
 /**
  * POST /api/booking/record-authorization
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
 
   const { data: intent, error: intentErr } = await supabase
     .from('booking_intents')
-    .select('id, sender_id, payment_status, proposed_price, status, price_pending_by, purchase_budget_eur')
+    .select('id, sender_id, payment_status, proposed_price, status, price_pending_by, purchase_budget_eur, traveler_trip_id')
     .eq('id', body.bookingIntentId)
     .maybeSingle();
   if (intentErr || !intent) {
@@ -77,6 +78,18 @@ export async function POST(req: NextRequest) {
     pi = await stripe.paymentIntents.retrieve(body.paymentIntentId);
   } catch (e: any) {
     return NextResponse.json({ error: 'Payment intent not found' }, { status: 400 });
+  }
+
+  // A closed offer cannot be revived by paying it: refused, withdrawn, or
+  // expired because the traveller's flight has left (lib/offer-expiry.ts).
+  // Release the hold the sender just placed — theirs only.
+  const tripLeft =
+    intent.status === 'pending' && (await offerTripHasLeft(getAdminClient(), intent.traveler_trip_id));
+  if (intent.status === 'cancelled' || tripLeft) {
+    if (pi.metadata?.userId === user.id && pi.status === 'requires_capture') {
+      await stripe.paymentIntents.cancel(pi.id).catch(() => {});
+    }
+    return NextResponse.json({ error: tripLeft ? 'trip_not_open' : 'booking_not_payable' }, { status: 409 });
   }
   if (pi.status !== 'requires_capture') {
     return NextResponse.json(
@@ -120,7 +133,7 @@ export async function POST(req: NextRequest) {
   // state this route used to end in anyway and which /api/cron/settle-payouts
   // and the refund path both already understand. The reverse order risks money
   // captured at Stripe with no row saying so.
-  const { error: updErr } = await getAdminClient()
+  const { data: recorded, error: updErr } = await getAdminClient()
     .from('booking_intents')
     .update({
       status: 'confirmed',
@@ -130,10 +143,18 @@ export async function POST(req: NextRequest) {
       payment_status: 'authorized',
       payment_amount: pi.amount, // from Stripe, not the client
     })
-    .eq('id', body.bookingIntentId);
+    .eq('id', body.bookingIntentId)
+    // Not if it was closed meanwhile (the expiry job, a refusal).
+    .neq('status', 'cancelled')
+    .select('id');
   if (updErr) {
     console.error('[record-authorization] DB update failed:', updErr);
     return NextResponse.json({ error: 'Failed to record authorization' }, { status: 500 });
+  }
+  if (!recorded?.length) {
+    // Closed between the check above and here: release the hold, charge nothing.
+    if (pi.metadata?.userId === user.id) await stripe.paymentIntents.cancel(pi.id).catch(() => {});
+    return NextResponse.json({ error: 'booking_not_payable' }, { status: 409 });
   }
 
   // The sender has committed to this parcel, so take it off the market before

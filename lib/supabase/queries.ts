@@ -1132,7 +1132,7 @@ export async function listIncomingBookingIntents(
   Array<
     BookingIntentRow & {
       sender_profile: Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'rating' | 'trips_completed' | 'verification_level'> | null;
-      traveler_trip: Pick<TravelerTripRow, 'id' | 'departure_city' | 'arrival_city' | 'departure_date'> | null;
+      traveler_trip: Pick<TravelerTripRow, 'id' | 'departure_city' | 'arrival_city' | 'departure_date' | 'flight_time' | 'departure_country'> | null;
     }
   >
 > {
@@ -1140,7 +1140,8 @@ export async function listIncomingBookingIntents(
     Promise.resolve(
       supabase
         .from('traveler_trips')
-        .select('id, departure_city, arrival_city, departure_date')
+        // flight_time + country: an offer expires when the flight leaves.
+        .select('id, departure_city, arrival_city, departure_date, flight_time, departure_country')
         .eq('user_id', travelerId)
     ),
     8000,
@@ -1194,16 +1195,12 @@ export async function updateBookingIntentStatus(
   status: 'confirmed' | 'cancelled'
 ): Promise<void> {
   // Only rows not already in this status: accepting twice must not send the
-  // confirmation emails twice.
+  // confirmation emails twice. And only a PENDING booking can be accepted: a
+  // closed one (refused, or expired because the flight left) stays closed.
+  let q = supabase.from('booking_intents').update({ status }).eq('id', intentId).neq('status', status);
+  if (status === 'confirmed') q = q.eq('status', 'pending');
   const { data: changed, error } = await withTimeout(
-    Promise.resolve(
-      supabase
-        .from('booking_intents')
-        .update({ status })
-        .eq('id', intentId)
-        .neq('status', status)
-        .select('id')
-    ),
+    Promise.resolve(q.select('id')),
     8000,
     'Update intent status'
   );
