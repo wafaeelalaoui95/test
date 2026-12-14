@@ -934,7 +934,6 @@ export function deliveryProvedEmail(input: {
 }) {
   const hello = greet(input.senderFirstName);
   const travelerName = input.travelerFirstName || 'Votre voyageur';
-  const travelerMid = input.travelerFirstName || 'votre voyageur';
   const route = `${input.pickupCity} → ${input.destinationCity}`;
   const url = `${BASE_URL}/me?booking=${input.bookingId}`;
 
@@ -952,34 +951,15 @@ export function deliveryProvedEmail(input: {
       }.
     </p>
 
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${BRAND.lavenderLight};border-radius:12px;margin-bottom:24px;">
-      <tr>
-        <td style="padding:18px 20px;">
-          <p style="margin:0 0 8px;font-size:15px;font-weight:600;color:${BRAND.ink};">Si le colis est bien arrivé, vous n’avez rien à faire</p>
-          <p style="margin:0;font-size:14px;color:${BRAND.inkSoft};line-height:1.6;">
-            La livraison se clôturera automatiquement le <strong style="color:${BRAND.ink};">${escapeHtml(input.deadline)}</strong>, et ${escapeHtml(travelerMid)} recevra alors son paiement. Vous pouvez aussi la clôturer dès maintenant depuis votre espace.
-          </p>
-        </td>
-      </tr>
-    </table>
-
-    <p style="margin:0 0 24px;font-size:15px;font-weight:700;color:${BRAND.alert};line-height:1.5;">
-      En cas de problème, prévenez-nous avant le ${escapeHtml(input.deadline)}
-    </p>
-
     <a href="${url}" style="display:inline-block;background:${BRAND.ink};color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:999px;font-size:15px;font-weight:600;">Voir la photo</a>
-
-    <p style="margin:24px 0 0;font-size:13px;color:${BRAND.inkMuted};line-height:1.6;">
-      Ce délai de ${input.days} jours vous laisse le temps de vérifier que tout s’est bien passé. Il est là pour vous.
-    </p>
   `;
 
   return {
     subject: `${travelerName} a livré ${input.itemLabel} · ${route}`,
-    html: wrapHtml(content, `Une photo de votre colis, et ce qui se passe d’ici le ${input.deadline}`),
+    html: wrapHtml(content, `Une photo de votre colis ${route}`),
     text: `${hello}\n\n${travelerName} a envoyé une photo de votre colis ${route}${
       input.receiverName ? ` et indique l’avoir remis à ${input.receiverName}` : ''
-    }.\n\nSI LE COLIS EST BIEN ARRIVÉ : vous n’avez rien à faire. La livraison se clôturera automatiquement le ${input.deadline}, et ${travelerMid} recevra alors son paiement. Vous pouvez aussi la clôturer dès maintenant depuis votre espace.\n\nEn cas de problème, prévenez-nous avant le ${input.deadline}.\n\nVoir la photo : ${url}\n\nCe délai de ${input.days} jours vous laisse le temps de vérifier que tout s’est bien passé.\n\n— L’équipe Jibly`,
+    }.\n\nVoir la photo : ${url}\n\n— L’équipe Jibly`,
   };
 }
 
