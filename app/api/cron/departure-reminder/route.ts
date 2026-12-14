@@ -79,17 +79,19 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ trips: 0, sent: 0 });
   }
 
-  // What each trip is actually carrying. Confirmed and not yet collected —
-  // a parcel already in the traveller's hands needs no reminder, and an
-  // unconfirmed request is not theirs to carry.
+  // What each trip is actually carrying: confirmed and not yet delivered. A
+  // parcel already handed over is INCLUDED — it is the one most easily left
+  // on a shelf at home; the email tells them to pack it rather than collect
+  // it. An unconfirmed request is not theirs to carry.
   const { data: parcels } = await admin
     .from('booking_intents')
     .select(
-      'id, traveler_trip_id, sender_id, item_title, item_category, pickup_city, pickup_code'
+      'id, traveler_trip_id, sender_id, item_title, item_category, pickup_city, pickup_code, pickup_confirmed_at'
     )
     .in('traveler_trip_id', trips.map((t) => t.id))
     .eq('status', 'confirmed')
-    .is('pickup_confirmed_at', null);
+    .is('delivery_proof_url', null)
+    .is('received_confirmed_at', null);
 
   const byTrip = new Map<string, any[]>();
   for (const p of parcels ?? []) {
@@ -165,6 +167,7 @@ export async function GET(req: NextRequest) {
             : null,
           pickupCity: p.pickup_city,
           pickupCode: p.pickup_code,
+          collected: !!p.pickup_confirmed_at,
         })),
       });
 

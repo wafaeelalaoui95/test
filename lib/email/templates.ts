@@ -1070,12 +1070,25 @@ export function tripDepartureReminderEmail(input: {
     senderName: string | null;
     pickupCity: string;
     pickupCode: string | null;
+    /** Already handed over: the reminder is to pack it, not to collect it. */
+    collected?: boolean;
   }>;
 }) {
   const hello = greet(input.travelerFirstName);
   const route = `${input.departureCity} → ${input.arrivalCity}`;
   const url = `${BASE_URL}/me`;
   const n = input.parcels.length;
+  const toCollect = input.parcels.filter((p) => !p.collected).length;
+  const allInHand = toCollect === 0;
+  const intro = allInHand
+    ? n === 1
+      ? 'Le colis que l’on vous a confié est déjà chez vous : pensez à le mettre dans vos bagages.'
+      : 'Les colis que l’on vous a confiés sont déjà chez vous : pensez à les mettre dans vos bagages.'
+    : toCollect === n
+      ? n === 1
+        ? 'Quelqu’un compte sur vous pour récupérer ce colis avant votre départ, et l’emporter avec vous.'
+        : 'Plusieurs personnes comptent sur vous pour récupérer ces colis avant votre départ, et les emporter avec vous.'
+      : 'Récupérez les colis qui ne sont pas encore chez vous, puis mettez-les tous dans vos bagages.';
 
   const rows = input.parcels
     .map(
@@ -1089,10 +1102,12 @@ export function tripDepartureReminderEmail(input: {
                   ${escapeHtml(p.itemLabel)}
                 </p>
                 <p style="margin:0;font-size:14px;color:${BRAND.inkSoft};line-height:1.6;">
-                  De la part de ${escapeHtml(p.senderName || 'l’expéditeur')} · à récupérer à ${escapeHtml(p.pickupCity)}
+                  De la part de ${escapeHtml(p.senderName || 'l’expéditeur')} · ${
+                    p.collected ? 'déjà en votre possession : à mettre dans vos bagages' : `à récupérer à ${escapeHtml(p.pickupCity)}`
+                  }
                 </p>
                 ${
-                  p.pickupCode
+                  p.pickupCode && !p.collected
                     ? `<p style="margin:10px 0 0;font-size:13px;color:${BRAND.inkSoft};">
                          Votre code de remise :
                          <strong style="font-size:16px;color:${BRAND.ink};letter-spacing:0.15em;font-family:'SF Mono',Monaco,Consolas,monospace;">${escapeHtml(p.pickupCode)}</strong>
@@ -1116,7 +1131,7 @@ export function tripDepartureReminderEmail(input: {
       ${escapeHtml(hello)}<br>
       Vous partez le ${escapeHtml(input.departureDate)} sur le trajet ${escapeHtml(route)}${
         input.flightNumber ? ` (vol ${escapeHtml(input.flightNumber)})` : ''
-      }. ${n === 1 ? 'Quelqu’un compte sur vous pour récupérer ce colis avant votre départ.' : 'Plusieurs personnes comptent sur vous pour récupérer ces colis avant votre départ.'}
+      }. ${intro}
     </p>
 
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-bottom:16px;">
@@ -1124,21 +1139,29 @@ export function tripDepartureReminderEmail(input: {
     </table>
 
     <p style="margin:0 0 24px;font-size:14px;color:${BRAND.inkSoft};line-height:1.6;">
-      Lors de la remise, montrez votre code et l’expéditeur le saisit : c’est ce qui enregistre la récupération du colis. Votre paiement vous est versé une fois la livraison confirmée à l’arrivée.
+      ${allInHand ? '' : 'Lors de la remise, montrez votre code et l’expéditeur le saisit : c’est ce qui enregistre la récupération du colis. '}Votre paiement vous est versé une fois la livraison confirmée à l’arrivée.
     </p>
 
     <a href="${url}" style="display:inline-block;background:${BRAND.ink};color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:999px;font-size:15px;font-weight:600;">Voir mon trajet</a>
 
     <p style="margin:24px 0 0;font-size:13px;color:${BRAND.inkMuted};line-height:1.6;">
-      Vos plans ont changé et vous ne pouvez plus ${n === 1 ? 'le' : 'les'} transporter ? Annulez le trajet depuis votre espace dès ce soir plutôt que demain : ${n === 1 ? 'l’expéditeur est remboursé' : 'les expéditeurs sont remboursés'} immédiatement et nous ${n === 1 ? 'l’aidons' : 'les aidons'} à trouver quelqu’un d’autre.
+      ${
+        allInHand
+          ? // The parcel is already in their hands: cancelling the trip is not
+            // the way out, talking to the sender is.
+            `Un imprévu ? Prévenez ${n === 1 ? 'l’expéditeur' : 'les expéditeurs'} dès ce soir depuis votre espace.`
+          : `Vos plans ont changé et vous ne pouvez plus ${n === 1 ? 'le' : 'les'} transporter ? Annulez le trajet depuis votre espace dès ce soir plutôt que demain : ${n === 1 ? 'l’expéditeur est remboursé' : 'les expéditeurs sont remboursés'} immédiatement et nous ${n === 1 ? 'l’aidons' : 'les aidons'} à trouver quelqu’un d’autre.`
+      }
     </p>
   `;
 
   const parcelText = input.parcels
     .map(
       (p) =>
-        `- ${p.itemLabel} — de la part de ${p.senderName || 'l’expéditeur'}, à récupérer à ${p.pickupCity}${
-          p.pickupCode ? ` — votre code de remise : ${p.pickupCode}` : ''
+        `- ${p.itemLabel} — de la part de ${p.senderName || 'l’expéditeur'}, ${
+          p.collected
+            ? 'déjà en votre possession : à mettre dans vos bagages'
+            : `à récupérer à ${p.pickupCity}${p.pickupCode ? ` — votre code de remise : ${p.pickupCode}` : ''}`
         }`
     )
     .join('\n');
@@ -1150,11 +1173,17 @@ export function tripDepartureReminderEmail(input: {
         : `Demain · ${route} · n’oubliez pas les ${n} colis`,
     html: wrapHtml(
       content,
-      `Vous partez demain sur le trajet ${route} : ${n === 1 ? 'un colis' : `${n} colis`} à récupérer`
+      allInHand
+        ? `Vous partez demain sur le trajet ${route} : pensez à prendre ${n === 1 ? 'le colis' : `les ${n} colis`}`
+        : `Vous partez demain sur le trajet ${route} : ${n === 1 ? 'un colis' : `${n} colis`} à récupérer et emporter`
     ),
     text: `${hello}\n\nVous partez le ${input.departureDate} sur le trajet ${route}${
       input.flightNumber ? ` (vol ${input.flightNumber})` : ''
-    }.\n\nCOLIS À RÉCUPÉRER :\n${parcelText}\n\nLors de la remise, montrez votre code et l’expéditeur le saisit : c’est ce qui enregistre la récupération du colis. Votre paiement vous est versé une fois la livraison confirmée à l’arrivée.\n\nVoir mon trajet : ${url}\n\nVos plans ont changé ? Annulez le trajet depuis votre espace dès ce soir plutôt que demain : ${n === 1 ? 'l’expéditeur est remboursé' : 'les expéditeurs sont remboursés'} immédiatement et nous ${n === 1 ? 'l’aidons' : 'les aidons'} à trouver quelqu’un d’autre.\n\n— L’équipe Jibly`,
+    }. ${intro}\n\n${allInHand ? 'COLIS À EMPORTER' : 'COLIS À RÉCUPÉRER ET EMPORTER'} :\n${parcelText}\n\n${allInHand ? '' : 'Lors de la remise, montrez votre code et l’expéditeur le saisit : c’est ce qui enregistre la récupération du colis. '}Votre paiement vous est versé une fois la livraison confirmée à l’arrivée.\n\nVoir mon trajet : ${url}\n\n${
+      allInHand
+        ? `Un imprévu ? Prévenez ${n === 1 ? 'l’expéditeur' : 'les expéditeurs'} dès ce soir depuis votre espace.`
+        : `Vos plans ont changé ? Annulez le trajet depuis votre espace dès ce soir plutôt que demain : ${n === 1 ? 'l’expéditeur est remboursé' : 'les expéditeurs sont remboursés'} immédiatement et nous ${n === 1 ? 'l’aidons' : 'les aidons'} à trouver quelqu’un d’autre.`
+    }\n\n— L’équipe Jibly`,
   };
 }
 
