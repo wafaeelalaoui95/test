@@ -13,6 +13,8 @@ import { VerifyIdentityButton } from '@/components/IdentityGate';
 import { findCountryByName } from '@/lib/countries';
 import { payoutCountryOptions } from '@/lib/stripe/payout-countries';
 import { PayoutOnboarding } from '@/components/PayoutOnboarding';
+import { GLOBAL_PAYOUTS_ON } from '@/lib/stripe/global-countries';
+import { GLOBAL_PAYOUT_COPY } from '@/lib/i18n/global-payout-copy';
 
 // =============================================================================
 // SetupPayoutsButton — calls /api/connect/onboard and redirects to Stripe.
@@ -185,7 +187,7 @@ export function ManagePayoutsButton() {
 //
 // Renders nothing once payouts work, and while we're still checking.
 export function PayoutReminder({ className }: { className?: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user } = useAuth();
   const { payoutsEnabled, loading } = usePayoutStatus();
 
@@ -213,7 +215,11 @@ export function PayoutReminder({ className }: { className?: string }) {
             Phrased as what IS needed rather than what is refused, and without
             naming the processor: whose limitation it is doesn't help them, and
             pointing at a supplier reads as passing the blame. */}
-        <p className="mt-2 text-ink-400">{t.payout_reminder_countries}</p>
+        <p className="mt-2 text-ink-400">
+          {GLOBAL_PAYOUTS_ON
+            ? GLOBAL_PAYOUT_COPY[locale].reminder
+            : t.payout_reminder_countries}
+        </p>
       </div>
     </div>
   );
@@ -290,7 +296,9 @@ export function PayoutCountriesNotice({ className }: { className?: string }) {
             situation. The sender's side follows as reassurance, not as a
             caveat — paying has never been restricted. */}
         <p className="text-[13px] text-ink-500 leading-relaxed">
-          {t.payout_countries_traveller}
+          {GLOBAL_PAYOUTS_ON
+            ? GLOBAL_PAYOUT_COPY[locale].notice
+            : t.payout_countries_traveller}
         </p>
         <p className="mt-2 text-[13px] text-ink-500 leading-relaxed">
           {t.payout_countries_sender}

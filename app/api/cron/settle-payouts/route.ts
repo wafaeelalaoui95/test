@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { retryPendingPayouts } from '@/lib/stripe/payout';
+import { trackGlobalPayouts } from '@/lib/stripe/global-payout';
 import { getAdminClient } from '@/lib/supabase/server';
 
 /**
@@ -49,6 +50,10 @@ export async function GET(req: NextRequest) {
 
   const admin = getAdminClient();
 
+  // Payments outside Europe settle over days: follow those already sent first,
+  // so one a bank has just returned is seen as owed again below.
+  const global = await trackGlobalPayouts();
+
   // Who is owed something. Distinct travelers, not bookings — retryPendingPayouts
   // settles all of a person's outstanding bookings in one pass.
   const { data: owed, error } = await admin
@@ -76,7 +81,7 @@ export async function GET(req: NextRequest) {
 
   const travelerIds = [...new Set((owed ?? []).map((b) => b.traveler_user_id))];
   if (!travelerIds.length) {
-    return NextResponse.json({ travelers: 0, settled: 0 });
+    return NextResponse.json({ travelers: 0, settled: 0, global });
   }
 
   // Only those Stripe will actually accept a transfer for. Attempting the rest
@@ -126,5 +131,6 @@ export async function GET(req: NextRequest) {
     waitingOnSetup: travelerIds.length - ready.length,
     sent,
     failed,
+    global,
   });
 }

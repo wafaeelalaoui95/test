@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getServerClient } from '@/lib/supabase/server';
+import { GLOBAL_PAYOUTS_ON } from '@/lib/stripe/global-countries';
 
 /**
  * POST /api/account/delete
@@ -178,6 +179,16 @@ export async function POST() {
 
   if (profErr) {
     return NextResponse.json({ error: profErr.message }, { status: 500 });
+  }
+
+  // Same for the payout details kept for banks outside Europe. The Stripe ids
+  // stay, like stripe_account_id above: money may still be owed.
+  if (GLOBAL_PAYOUTS_ON) {
+    const { error: payoutErr } = await admin
+      .from('global_payout_recipients')
+      .update({ full_name: null, phone: null })
+      .eq('user_id', user.id);
+    if (payoutErr) console.error('[account/delete] payout details:', payoutErr.message);
   }
 
   // 5. Free the e-mail + block login. Scramble to a reserved .invalid address

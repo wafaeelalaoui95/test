@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getAdminClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/admin';
 import { transferToTraveler } from '@/lib/stripe/payout';
+import { getGlobalRecipient } from '@/lib/stripe/global-payout';
 import { getStripe } from '@/lib/stripe/server';
 import { isAccountPayable, syncConnectAccount } from '@/lib/stripe/connect';
 import type Stripe from 'stripe';
@@ -275,6 +276,10 @@ const HELD_REASONS: Record<string, string> = {
   no_charge: 'paiement introuvable chez Stripe',
   no_traveler: 'aucun voyageur sur la réservation',
   purchase_not_reported: 'achat « Achète-le pour moi » pas encore déclaré par le voyageur',
+  global_awaiting_funds:
+    'virement hors Europe : l’argent n’est pas encore disponible chez Stripe — ça partira tout seul',
+  global_in_progress: 'virement hors Europe déjà en cours',
+  global_needs_review: 'virement hors Europe bloqué — à vérifier dans Stripe (Global Payouts)',
 };
 
 async function payTravelerNow(
@@ -322,7 +327,9 @@ async function payTravelerNow(
   // Stripe pas fini » for a traveller Stripe itself listed as enabled. Re-read
   // the account and re-sync the flag first, and if it really is not payable,
   // say exactly what Stripe is waiting for.
-  if (booking.traveler_user_id) {
+  // Not for a bank outside Europe: no Connect account exists, and
+  // transferToTraveler checks that route itself.
+  if (booking.traveler_user_id && !(await getGlobalRecipient(booking.traveler_user_id))) {
     const { data: traveler } = await admin
       .from('profiles')
       .select('stripe_account_id')

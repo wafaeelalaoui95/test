@@ -1,3 +1,5 @@
+import { GLOBAL_COUNTRIES, GLOBAL_PAYOUTS_ON } from './global-countries';
+
 /**
  * Countries a traveler's bank account can be in for us to pay them.
  *
@@ -38,6 +40,14 @@ export function isPayoutCountry(code: string | null | undefined): boolean | null
   return (PAYOUT_COUNTRIES as readonly string[]).includes(upper);
 }
 
+/** Every country we can pay into, by Connect or by Global Payouts. */
+function reachableCountries(): string[] {
+  return [
+    ...PAYOUT_COUNTRIES,
+    ...(GLOBAL_PAYOUTS_ON ? Object.keys(GLOBAL_COUNTRIES) : []),
+  ];
+}
+
 /**
  * Localised country names for display, sorted alphabetically in the target
  * locale. Uses Intl rather than a hand-maintained translation table — 32
@@ -52,7 +62,7 @@ export function payoutCountryOptions(
   } catch {
     display = null;
   }
-  return PAYOUT_COUNTRIES.map((code) => ({
+  return reachableCountries().map((code) => ({
     code,
     name: display?.of(code) ?? code,
   })).sort((a, b) => a.name.localeCompare(b.name, locale));
@@ -64,9 +74,9 @@ export function payoutCountryNames(locale: string): string[] {
     display = new Intl.DisplayNames([locale], { type: 'region' });
   } catch {
     // Unsupported locale: fall back to raw codes rather than rendering nothing.
-    return [...PAYOUT_COUNTRIES];
+    return reachableCountries();
   }
-  return PAYOUT_COUNTRIES.map((c) => display!.of(c) ?? c).sort((a, b) =>
+  return reachableCountries().map((c) => display!.of(c) ?? c).sort((a, b) =>
     a.localeCompare(b, locale)
   );
 }

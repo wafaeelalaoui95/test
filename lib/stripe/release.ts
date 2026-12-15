@@ -133,6 +133,17 @@ export async function refundBooking(
     };
   }
 
+  // Paid to a bank outside Europe (a PayoutIntent, not a tr_ transfer): that
+  // money cannot be taken back, so refunding here would pay it out twice. A
+  // deliberate goodwill refund can still be made from the Stripe dashboard.
+  if (booking.transfer_id && !booking.transfer_id.startsWith('tr_')) {
+    return {
+      kind: 'failed',
+      code: 'global_payout_irreversible',
+      message: 'The traveller was paid by bank transfer, which cannot be reversed',
+    };
+  }
+
   const stripe = getStripe();
   try {
     // Reverse the traveller's cut FIRST. If this fails we want to know before

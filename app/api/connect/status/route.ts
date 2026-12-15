@@ -7,6 +7,7 @@ import {
 } from '@/lib/stripe/connect';
 import { unsupportedRequirements } from '@/lib/stripe/onboarding';
 import { retryPendingPayouts } from '@/lib/stripe/payout';
+import { getGlobalRecipient, refreshGlobalRecipient } from '@/lib/stripe/global-payout';
 import { getServerClient } from '@/lib/supabase/server';
 
 /**
@@ -41,6 +42,30 @@ export async function GET() {
     )
     .eq('id', user.id)
     .maybeSingle();
+
+  // Paid outside Europe: there is no Connect account to read.
+  try {
+    const stored = await getGlobalRecipient(user.id);
+    if (stored) {
+      const recipient = await refreshGlobalRecipient(stored);
+      const payable = recipient.status === 'active';
+      if (payable) await retryPendingPayouts(user.id);
+      return NextResponse.json({
+        onboarded: payable,
+        payoutsEnabled: payable,
+        identityVerified: !!profile?.identity_verified_at,
+        needsOnboarding: !payable,
+        country: recipient.country,
+        global: {
+          status: recipient.status,
+          bankName: recipient.bank_name,
+          last4: recipient.bank_last4,
+        },
+      });
+    }
+  } catch (e: any) {
+    console.error('[connect/status] global recipient:', e?.message);
+  }
 
   if (!profile?.stripe_account_id) {
     return NextResponse.json({

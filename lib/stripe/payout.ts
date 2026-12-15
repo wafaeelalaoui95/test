@@ -1,5 +1,6 @@
 import { getStripe } from './server';
 import { splitAmount, ensurePayoutDescriptorById } from './connect';
+import { getGlobalRecipient, sendGlobalPayout, type GlobalRecipient } from './global-payout';
 import { getAdminClient } from '@/lib/supabase/server';
 import { DISPUTE_SETTLED_FILTER } from '@/lib/disputes';
 import { isPurchase, purchaseBudgetCents, purchaseChargeCents } from '@/lib/purchase';
@@ -9,7 +10,17 @@ export type PayoutResult =
   | { status: 'already_sent'; transferId: string }
   | {
       status: 'skipped';
-      reason: 'no_traveler' | 'not_onboarded' | 'no_charge' | 'disputed' | 'purchase_not_reported';
+      reason:
+        | 'no_traveler'
+        | 'not_onboarded'
+        | 'no_charge'
+        | 'disputed'
+        | 'purchase_not_reported'
+        // Payouts outside Europe (lib/stripe/global-payout.ts). The first two
+        // sort themselves out on a later sweep; the last needs a person.
+        | 'global_awaiting_funds'
+        | 'global_in_progress'
+        | 'global_needs_review';
     }
   | { status: 'failed'; reason: string };
 
@@ -152,6 +163,28 @@ export async function transferToTraveler(params: {
     );
   }
 
+  // Same split whichever way the money travels.
+  const split = splitAmount(serviceAmountCents);
+  const feeCents = split.feeCents;
+  const travelerCents = split.travelerCents + reimburseCents;
+
+  // A bank outside Europe goes through Global Payouts instead.
+  let globalRecipient: GlobalRecipient | null;
+  try {
+    globalRecipient = await getGlobalRecipient(travelerUserId);
+  } catch (e: any) {
+    return { status: 'failed', reason: e?.message ?? 'recipient unreadable' };
+  }
+  if (globalRecipient) {
+    return sendGlobalPayout({
+      bookingIntentId,
+      recipient: globalRecipient,
+      travelerCents,
+      feeCents,
+      chargeId,
+    });
+  }
+
   // After the unused-budget refund on purpose: the sender gets their change
   // at delivery even if the traveller has not finished payout setup yet.
   const { data: traveler } = await admin
@@ -168,10 +201,6 @@ export async function transferToTraveler(params: {
     );
     return { status: 'skipped', reason: 'not_onboarded' };
   }
-
-  const split = splitAmount(serviceAmountCents);
-  const feeCents = split.feeCents;
-  const travelerCents = split.travelerCents + reimburseCents;
 
   // Make sure the payout this transfer leads to reads "JIBLY" on the
   // traveler's bank statement, even on an account no webhook has touched since

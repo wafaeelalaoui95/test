@@ -1906,3 +1906,32 @@ export function disputeOpenedAdminEmail(input: {
     text: `Un litige vient d’être ouvert\n\n${input.categoryLabel} · ${route} · ${price}\n\n${desc}\n\n${partyText(who1, input.reporter)}\n\n${partyText(who2, input.reported)}\n\n${hold}\n\nOuvrir /admin : ${adminUrl}`,
   };
 }
+
+/** The traveller's bank sent a payment back: ask for other bank details. */
+export function payoutBankRefusedEmail(input: {
+  firstName: string | null;
+  amountEur: number;
+}) {
+  const url = `${BASE_URL}/me?tab=payouts`;
+  const line =
+    `Votre banque a refusé le virement de ${eur(input.amountEur)} pour votre livraison. ` +
+    'Le plus souvent, le numéro de compte ou le nom du titulaire ne correspond pas.';
+  const next =
+    'Votre argent est en sécurité. Vérifiez vos coordonnées bancaires et nous relancerons le virement automatiquement.';
+  const p = `margin:0 0 16px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;`;
+
+  return {
+    subject: 'Votre virement n’a pas pu aboutir',
+    html: wrapHtml(
+      `
+    <h1 style="margin:0 0 16px;font-size:20px;font-weight:700;color:${BRAND.ink};line-height:1.3;">Vos coordonnées bancaires sont à vérifier</h1>
+    <p style="${p}">${escapeHtml(greet(input.firstName))}</p>
+    <p style="${p}">${escapeHtml(line)}</p>
+    <p style="${p}">${escapeHtml(next)}</p>
+    <p style="margin:0;"><a href="${url}" style="color:${BRAND.lavender};font-weight:600;text-decoration:underline;">Vérifier mes coordonnées</a></p>
+  `,
+      'Vérifiez vos coordonnées bancaires pour être payé.'
+    ),
+    text: `${greet(input.firstName)}\n\n${line}\n\n${next}\n\n${url}`,
+  };
+}

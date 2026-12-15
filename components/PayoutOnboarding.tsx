@@ -10,6 +10,9 @@ import type { Locale } from '@/lib/i18n/translations';
 import { useAuth } from '@/lib/supabase/auth-provider';
 import { findCountryByName } from '@/lib/countries';
 import { payoutCountryOptions } from '@/lib/stripe/payout-countries';
+import { GLOBAL_PAYOUTS_ON, isGlobalCountry } from '@/lib/stripe/global-countries';
+import { GLOBAL_PAYOUT_COPY } from '@/lib/i18n/global-payout-copy';
+import { GlobalPayoutForm } from '@/components/GlobalPayoutForm';
 
 // =============================================================================
 // PayoutOnboarding — collecting payout details on Jibly's pages, not Stripe's
@@ -445,6 +448,8 @@ type Step =
   | 'identity'
   | 'bank'
   | 'terms'
+  // Bank outside Europe: one screen of its own, then done.
+  | 'global'
   | 'done'
   | 'fallback';
 
@@ -494,7 +499,7 @@ export function PayoutOnboarding({
 
 function Flow({
   onDone,
-  bankOnly,
+  bankOnly: bankOnlyProp,
 }: {
   onDone?: () => void;
   bankOnly?: boolean;
@@ -510,7 +515,14 @@ function Flow({
     ? findCountryByName(profile.country.trim())?.code ?? ''
     : '';
 
-  const [step, setStep] = useState<Step>(bankOnly ? 'bank' : 'resuming');
+  // Turned off for someone paid outside Europe: they can change country, and a
+  // move to Europe has to go through every step.
+  const [bankOnly, setBankOnly] = useState(!!bankOnlyProp);
+  const [refused, setRefused] = useState(false);
+
+  const [step, setStep] = useState<Step>(
+    bankOnlyProp && !GLOBAL_PAYOUTS_ON ? 'bank' : 'resuming'
+  );
   const [country, setCountry] = useState(
     options.some((o) => o.code === prefill) ? prefill : ''
   );
@@ -553,18 +565,24 @@ function Flow({
         if (cancelled) return;
         // Needed in both modes: it decides IBAN versus sort code.
         if (typeof d?.country === 'string') setCountry(d.country.toUpperCase());
-        if (bankOnly) return;
-        setStep(stepFromStatus(d));
+        if (d?.global) {
+          setBankOnly(false);
+          setPending(d.global.status === 'pending');
+          setRefused(d.global.status === 'rejected');
+          setStep(bankOnlyProp || d.global.status === 'rejected' ? 'country' : 'done');
+          return;
+        }
+        setStep(bankOnlyProp ? 'bank' : stepFromStatus(d));
       })
       .catch(() => {
         // Status is a convenience, not a gate. If it fails, start from the top
         // rather than showing a spinner forever.
-        if (!cancelled) setStep('country');
+        if (!cancelled) setStep(bankOnlyProp ? 'bank' : 'country');
       });
     return () => {
       cancelled = true;
     };
-  }, [bankOnly]);
+  }, [bankOnlyProp]);
 
   // Keep what they've typed across a navigation. Only the plain identity
   // fields: the bank number is inside Stripe's element and never lives here,
@@ -634,6 +652,11 @@ function Flow({
   }
 
   async function startCountry() {
+    if (isGlobalCountry(country)) {
+      setErr(null);
+      setStep('global');
+      return;
+    }
     setLoading(true);
     setErr(null);
     setErrCode(null);
@@ -797,7 +820,7 @@ function Flow({
         <button
           onClick={() =>
             setStep(
-              step === 'identity' ? 'country' : step === 'bank' ? 'identity' : 'bank'
+              step === 'identity' || step === 'global' ? 'country' : step === 'bank' ? 'identity' : 'bank'
             )
           }
           className="flex items-center gap-1.5 text-[13px] text-ink-400 mb-4"
@@ -809,8 +832,17 @@ function Flow({
 
       {step === 'country' && (
         <>
+          {refused && (
+            <p className="rounded-xl bg-blush-50 px-4 py-3 mb-4 text-[13px] text-blush-500 leading-relaxed">
+              {GLOBAL_PAYOUT_COPY[locale].refusedNotice}
+            </p>
+          )}
           <h3 className="text-[16px] font-semibold text-ink-900 mb-1">{c.country}</h3>
-          <p className="text-[13px] text-ink-400 mb-4">{c.countryHint}</p>
+          {/* Only a European account is tied to its country for good. */}
+          {!isGlobalCountry(country) && (
+            <p className="text-[13px] text-ink-400">{c.countryHint}</p>
+          )}
+          <div className="mb-4" />
           <select
             value={country}
             onChange={(e) => setCountry(e.target.value)}
@@ -828,6 +860,18 @@ function Flow({
             {c.start}
           </Button>
         </>
+      )}
+
+      {step === 'global' && (
+        <GlobalPayoutForm
+          country={country}
+          onDone={(enabled) => {
+            setRefused(false);
+            setPending(!enabled);
+            setStep('done');
+            onDone?.();
+          }}
+        />
       )}
 
       {step === 'identity' && (

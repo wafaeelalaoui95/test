@@ -1,6 +1,6 @@
 import type Stripe from 'stripe';
 import { getStripe } from './server';
-import { getServerClient } from '@/lib/supabase/server';
+import { getAdminClient, getServerClient } from '@/lib/supabase/server';
 import {
   getOrCreateConnectAccount,
   getStoredConnectAccountId,
@@ -10,6 +10,7 @@ import {
   ensureBusinessProfile,
 } from './connect';
 import { isPayoutCountry } from './payout-countries';
+import { getGlobalRecipient, setPayable } from './global-payout';
 
 /**
  * Shared plumbing for payout onboarding, whether it happens on OUR pages
@@ -73,6 +74,17 @@ export async function resolveOnboardingActor(
   }
 
   const stripe = getStripe();
+
+  // Moving to a European account from one outside Europe: drop the old route,
+  // so a payment never has two places to go.
+  if (await getGlobalRecipient(user.id)) {
+    const { error } = await getAdminClient()
+      .from('global_payout_recipients')
+      .delete()
+      .eq('user_id', user.id);
+    if (error) throw new Error(error.message);
+    await setPayable(user.id, false);
+  }
 
   // The country is immutable on a Stripe account, so an account already on
   // file in the WRONG country cannot be reused — the traveler's choice would
