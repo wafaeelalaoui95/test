@@ -62,7 +62,7 @@ export default function ConcoursPage() {
               {STEPS.map((s, i) => (
                 <li
                   key={s.title}
-                  className="grid grid-cols-[3rem_1fr] sm:grid-cols-[5rem_1fr] items-baseline pb-9 last:pb-0"
+                  className="grid grid-cols-[3rem_1fr] sm:grid-cols-[5rem_1fr] items-baseline border-t border-lavender-200 py-6 first:border-t-0 first:pt-0 last:pb-0"
                 >
                   <span className="num-display text-3xl sm:text-4xl font-extrabold text-lavender-500">
                     {i + 1}
@@ -80,7 +80,7 @@ export default function ConcoursPage() {
             <h2 className={sectionTitle}>Tes questions</h2>
             <div>
               {QUESTIONS.map((item) => (
-                <details key={item.q} className="group">
+                <details key={item.q} className="group border-t border-lavender-200 first:border-t-0">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[17px] sm:text-lg font-bold text-ink-600 [&::-webkit-details-marker]:hidden">
                     {item.q}
                     <Plus className="h-5 w-5 flex-shrink-0 text-lavender-500 transition-transform group-open:rotate-45" />
