@@ -6,7 +6,7 @@
 
 export const CONTEST = {
   id: 'billet-2026-12',
-  rulesVersion: '2026-12-v3',
+  rulesVersion: '2026-12-v4',
   // Paris time (UTC+1 in winter).
   startsAt: '2026-12-16T00:00:00+01:00',
   endsAt: '2027-02-07T23:59:59+01:00',
@@ -30,6 +30,6 @@ export function contestPhase(now: number = Date.now()): ContestPhase {
 /** What /api/contest/enter answers to a signed-in visitor. */
 export type ContestStatus = {
   entered: boolean;
-  /** The trip that counts, or would count. Null: nothing eligible yet. */
+  /** The trip that counts. Null: nothing eligible yet. */
   trip: { from: string; to: string; date: string } | null;
 };

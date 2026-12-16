@@ -37,8 +37,9 @@ const ARTICLES: { title: string; body: string[] }[] = [
   {
     title: 'Comment participer',
     body: [
-      'Pour participer, il faut, pendant la période du jeu : disposer d’un compte Jibly ; publier sur Jibly un voyage en avion réel ; puis accepter le présent règlement et valider sa participation sur la page jibly.io/concours.',
+      'Pour participer, il faut, pendant la période du jeu : disposer d’un compte Jibly et publier sur Jibly un voyage en avion réel. La participation est automatique : aucune autre démarche n’est demandée.',
       'Tous les trajets proposés sur Jibly sont acceptés, sans condition de pays de départ ou d’arrivée. Le départ doit avoir lieu après la publication du voyage ; aucune date limite de départ n’est fixée. Les voyages publiés avant l’ouverture du jeu ne comptent pas.',
+      'Publier un voyage pendant la période du jeu vaut participation et acceptation du présent règlement. Une personne qui ne souhaite pas participer peut le demander à tout moment à contact@jibly.io, sans conséquence sur son voyage ni sur son compte.',
       'Une seule participation est acceptée par personne, quel que soit le nombre de voyages publiés ou de comptes créés. Transporter un colis n’est pas nécessaire et ne modifie pas les chances de gagner.',
     ],
   },

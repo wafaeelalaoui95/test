@@ -19,8 +19,8 @@ export const metadata = pageMetadata(
 
 const STEPS = [
   { title: 'Crée ton compte', body: 'Gratuit, à partir de 18 ans.' },
-  { title: 'Publie ton vol', body: 'Trajet, date et numéro de vol, comme sur ton billet.' },
-  { title: 'Valide ta participation', body: 'Reviens ici et accepte le règlement. Une participation par personne.' },
+  { title: 'Publie ton vol', body: 'Trajet, date et numéro de vol, comme sur ton billet. Une participation par personne.' },
+  { title: 'C’est tout', body: `Tu participes automatiquement au tirage au sort du ${CONTEST.drawLabel}.` },
 ];
 
 const QUESTIONS = [

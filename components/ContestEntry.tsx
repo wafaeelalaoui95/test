@@ -1,13 +1,12 @@
 'use client';
 
-// The top of /concours: the headline, the next action and the ticket. They sit
-// together because they share one state. The action depends on
-// where the visitor stands: no account → sign up;
-// no eligible trip → publish one; trip online → accept the règlement; entered.
+// The top of /concours (headline, next action, ticket), and the two contest
+// messages of /voyager. Publishing a trip is the entry: nothing to confirm.
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Loader2, Plane } from 'lucide-react';
+import { useI18n } from '@/lib/i18n/context';
 import { useAuth } from '@/lib/supabase/auth-provider';
 import { CONTEST, contestPhase, type ContestPhase, type ContestStatus } from '@/lib/contest';
 
@@ -15,9 +14,6 @@ const GENERIC_ERROR = 'Un problème est survenu. Réessaie dans un instant.';
 
 const ERRORS: Record<string, string> = {
   unauthorized: 'Ta session a expiré. Reconnecte-toi pour participer.',
-  contest_closed: 'Les participations ne sont pas ouvertes en ce moment.',
-  no_trip:
-    'Nous ne trouvons pas de voyage qui remplit les conditions. Publie-en un pour participer.',
 };
 
 const action =
@@ -33,8 +29,9 @@ function frenchDate(iso: string) {
   });
 }
 
-async function callContest(init?: RequestInit): Promise<ContestStatus> {
-  const res = await fetch('/api/contest/enter', { cache: 'no-store', ...init });
+/** Records the entry if there is a trip for it, and says where things stand. */
+async function callContest(): Promise<ContestStatus> {
+  const res = await fetch('/api/contest/enter', { method: 'POST', keepalive: true });
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error);
   return data;
@@ -44,8 +41,6 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
   const [status, setStatus] = useState<ContestStatus | null>(null);
-  const [accepted, setAccepted] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -62,33 +57,15 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
     if (userId && phase !== 'before') load();
   }, [userId, phase, load]);
 
-  async function enter() {
-    setBusy(true);
-    setError(null);
-    try {
-      setStatus(
-        await callContest({
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accepted }),
-        })
-      );
-    } catch (e: any) {
-      setError(ERRORS[e?.message] ?? GENERIC_ERROR);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const trip = status?.trip ?? null;
 
   let content: React.ReactNode = null;
   if (status?.entered) {
     content = (
       <>
-        <p className="text-2xl font-extrabold text-cream-50">Ta participation est validée.</p>
+        <p className="text-2xl font-extrabold text-cream-50">Tu participes au tirage.</p>
         <p className="mt-2 text-[16px] text-lavender-100">
-          Tirage au sort le {CONTEST.drawLabel}. Conserve ton billet d’avion.
+          {trip && `${trip.from} – ${trip.to}, le ${frenchDate(trip.date)}. `}Conserve ton billet d’avion.
         </p>
       </>
     );
@@ -120,42 +97,15 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
         </p>
       </>
     );
-  } else if (status && !trip) {
+  } else if (status) {
     content = (
       <>
         <Link href="/voyager" className={action}>
           Publier mon voyage <ArrowRight className="w-5 h-5" />
         </Link>
         <p className="mt-5 text-[15px] text-lavender-100">
-          Prépare ton numéro de vol. Il te restera ensuite une validation ici.
+          Publier ton voyage suffit pour participer.
         </p>
-      </>
-    );
-  } else if (status) {
-    content = (
-      <>
-        <p className="mb-4 text-[20px] font-bold text-cream-50">
-          {trip?.from} – {trip?.to}, le {trip && frenchDate(trip.date)}
-        </p>
-        <label className="flex items-start gap-3 mb-6 max-w-md cursor-pointer text-[15px] leading-relaxed text-lavender-100">
-          <input
-            type="checkbox"
-            checked={accepted}
-            onChange={(e) => setAccepted(e.target.checked)}
-            className="mt-1 w-5 h-5 flex-shrink-0 accent-butter-300"
-          />
-          <span>
-            J’ai 18 ans ou plus et j’accepte le{' '}
-            <Link href="/concours/reglement" target="_blank" className={textLink}>
-              règlement du giveaway
-            </Link>
-            .
-          </span>
-        </label>
-        <button type="button" className={action} disabled={!accepted || busy} onClick={enter}>
-          {busy && <Loader2 className="w-5 h-5 animate-spin" />}
-          Valider ma participation
-        </button>
       </>
     );
   }
@@ -245,16 +195,45 @@ function Voucher({ entered }: { entered: boolean }) {
   );
 }
 
-/** On the "trip published" screen: the entry still has to be confirmed. */
-export function ContestNudge() {
+/** Last step of publishing a trip: says that it enters the contest. */
+export function ContestPublishNotice() {
+  const { locale } = useI18n();
   if (contestPhase() !== 'open') return null;
+  const fr = locale === 'fr';
   return (
-    <Link
-      href="/concours"
-      className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-butter-100 px-4 py-3 text-start text-[14px] font-semibold text-ink-600 hover:bg-butter-200 transition-colors"
-    >
-      GIVEAWAY : valide ta participation pour tenter de gagner {CONTEST.prize} € de bon d’achat
-      <ArrowRight className="w-4 h-4 flex-shrink-0" />
-    </Link>
+    <p className="rounded-2xl bg-butter-100 px-4 py-3.5 text-[14px] leading-relaxed text-ink-600">
+      <span className="font-bold">GIVEAWAY.</span>{' '}
+      {fr
+        ? `En publiant ce voyage, vous participez au tirage au sort pour gagner un bon d’achat de ${CONTEST.prize} € et vous acceptez le `
+        : `By publishing this trip, you enter the draw to win a €${CONTEST.prize} airline voucher and accept the `}
+      <Link href="/concours/reglement" target="_blank" className="font-semibold underline">
+        {fr ? 'règlement' : 'rules (in French)'}
+      </Link>
+      .
+    </p>
+  );
+}
+
+/** "Trip published" screen: records the entry, then confirms it. */
+export function ContestEntered() {
+  const { locale } = useI18n();
+  const [entered, setEntered] = useState(false);
+
+  useEffect(() => {
+    if (contestPhase() !== 'open') return;
+    // Silent on failure: the trip is published, and /concours records it too.
+    callContest()
+      .then((s) => setEntered(s.entered))
+      .catch(() => {});
+  }, []);
+
+  if (!entered) return null;
+  return (
+    <p className="mb-4 rounded-2xl bg-butter-100 px-4 py-3.5 text-start text-[14px] leading-relaxed text-ink-600">
+      <span className="font-bold">GIVEAWAY.</span>{' '}
+      {locale === 'fr'
+        ? `Vous participez au tirage au sort du ${CONTEST.drawLabel}. Conservez votre billet d’avion.`
+        : 'You are in the draw on 12 February 2027. Keep your plane ticket.'}
+    </p>
   );
 }

@@ -3,12 +3,17 @@ import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { CONTEST, contestPhase } from '@/lib/contest';
 
 /**
- * GET  /api/contest/enter — has this person entered, and with which trip?
- * POST /api/contest/enter  { accepted: true } — enter the contest.
+ * POST /api/contest/enter — this person's place in the contest.
  *
- * The browser never says which trip counts: the server finds one that meets
- * the règlement (published during the contest, any route, any future date).
- * One entry per account, by unique index.
+ * Publishing a trip IS the entry (the règlement says so, and the publish step
+ * announces it), so there is nothing to confirm: while the contest is open,
+ * anyone with an eligible trip is recorded by this call. It runs on the "trip
+ * published" screen and again on /concours, in case that screen was closed too
+ * fast. The migration file has a catch-up query to run before the draw.
+ *
+ * The browser never says which trip counts: the server finds one published
+ * during the contest, any route, any future date. One entry per account, by
+ * unique index.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,38 +58,19 @@ function serverError(where: string, message: string) {
   return NextResponse.json({ error: 'server_error' }, { status: 500 });
 }
 
-export async function GET() {
+export async function POST() {
   const userId = await currentUserId();
   if (!userId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
   const admin = getAdminClient();
-  const [entry, trip] = await Promise.all([
-    findEntry(admin, userId),
-    findEligibleTrip(admin, userId),
-  ]);
+  const entry = await findEntry(admin, userId);
   if (entry.error) return serverError('entry lookup', entry.error.message);
   if (entry.data) return NextResponse.json({ entered: true, trip: toTrip(entry.data) });
+  if (contestPhase() !== 'open') return NextResponse.json({ entered: false, trip: null });
 
-  if (trip.error) return serverError('trip lookup', trip.error.message);
-  return NextResponse.json({ entered: false, trip: toTrip(trip.data) });
-}
-
-export async function POST(req: Request) {
-  const userId = await currentUserId();
-  if (!userId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-
-  const body = await req.json().catch(() => null);
-  if (body?.accepted !== true) {
-    return NextResponse.json({ error: 'rules_not_accepted' }, { status: 400 });
-  }
-  if (contestPhase() !== 'open') {
-    return NextResponse.json({ error: 'contest_closed' }, { status: 409 });
-  }
-
-  const admin = getAdminClient();
   const trip = await findEligibleTrip(admin, userId);
   if (trip.error) return serverError('trip lookup', trip.error.message);
-  if (!trip.data) return NextResponse.json({ error: 'no_trip' }, { status: 409 });
+  if (!trip.data) return NextResponse.json({ entered: false, trip: null });
 
   const { error } = await admin.from('contest_entries').insert({
     contest_id: CONTEST.id,
@@ -95,7 +81,7 @@ export async function POST(req: Request) {
     departure_date: trip.data.departure_date,
     rules_version: CONTEST.rulesVersion,
   });
-  // 23505: already entered (double tap, second tab). The entry exists.
+  // 23505: recorded meanwhile by another tab. The entry exists.
   if (error && error.code !== '23505') return serverError('insert', error.message);
   return NextResponse.json({ entered: true, trip: toTrip(trip.data) });
 }
