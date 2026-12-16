@@ -45,9 +45,9 @@ const ARTICLES: { title: string; body: string[] }[] = [
   {
     title: 'Lot',
     body: [
-      `Un seul lot est mis en jeu : le remboursement du billet d’avion correspondant au voyage publié, dans la limite de ${CONTEST.maxPrize} € toutes taxes comprises.`,
-      'Le remboursement porte sur le prix réellement payé par la personne gagnante pour son propre billet, aller simple ou aller-retour, y compris les bagages achetés avec le billet. Les billets des accompagnants, la part réglée en miles ou en points et la part prise en charge par un employeur ou un tiers sont exclus.',
-      'Si le billet a coûté moins que ce plafond, seul le prix payé est remboursé. Le lot ne peut être ni cédé ni échangé.',
+      `Un seul lot est mis en jeu : un bon d’achat ou une carte cadeau d’une valeur de ${CONTEST.prize} € toutes taxes comprises, à utiliser auprès d’une compagnie aérienne choisie par la personne gagnante.`,
+      'La compagnie doit proposer à la vente un bon d’achat ou une carte cadeau de ce montant, utilisable dans le pays de résidence de la personne gagnante. Si ce n’est pas le cas, la personne gagnante choisit une autre compagnie. Si la compagnie ne vend de bons que dans une autre devise, le montant est converti au taux du jour de l’achat.',
+      'La durée de validité et les conditions d’utilisation du bon sont celles de la compagnie. Si le prix du vol dépasse la valeur du bon, la différence est à la charge de la personne gagnante. Le lot ne peut être ni cédé ni échangé contre de l’argent.',
     ],
   },
   {
@@ -60,24 +60,23 @@ const ARTICLES: { title: string; body: string[] }[] = [
   {
     title: 'Vérifications et remise du lot',
     body: [
-      'La personne gagnante est informée dans les 3 jours suivant le tirage, à l’adresse e-mail de son compte Jibly. Elle dispose de 7 jours à compter de cet e-mail pour faire vérifier son identité et transmettre son billet d’avion et un justificatif du prix payé. Le billet doit donc avoir été acheté avant la fin de ce délai, même si le départ a lieu plus tard.',
+      'La personne gagnante est informée dans les 3 jours suivant le tirage, à l’adresse e-mail de son compte Jibly. Elle dispose de 7 jours à compter de cet e-mail pour faire vérifier son identité, transmettre le billet d’avion du voyage publié et indiquer la compagnie aérienne choisie. Le billet doit donc avoir été acheté avant la fin de ce délai, même si le départ a lieu plus tard.',
       'Le billet doit être à son nom et correspondre au trajet et à la date du voyage publié. Un changement de date ou d’horaire décidé par la compagnie aérienne est accepté sur justificatif.',
       'Sans réponse dans ce délai, ou si les conditions du règlement ne sont pas remplies, le lot est attribué au premier suppléant, puis aux suivants, dans les mêmes conditions.',
-      'Le remboursement est effectué par virement, sur un compte bancaire au nom de la personne gagnante, dans les 14 jours suivant la validation des justificatifs. Aucun paiement ni numéro de carte bancaire ne lui est demandé.',
-      'Les sommes déjà remboursées par la compagnie aérienne, une agence ou une assurance ne sont pas remboursées une seconde fois.',
+      'Le bon d’achat est envoyé par e-mail dans les 14 jours suivant la validation des justificatifs et du choix de la compagnie. Aucun paiement ni numéro de carte bancaire n’est demandé à la personne gagnante.',
     ],
   },
   {
     title: 'Fraude',
     body: [
-      'Une participation fondée sur un voyage fictif, de fausses informations, un faux document ou plusieurs comptes est annulée. Si le lot a déjà été versé, Jibly peut en demander la restitution.',
+      'Une participation fondée sur un voyage fictif, de fausses informations, un faux document ou plusieurs comptes est annulée. Si le lot a déjà été remis, Jibly peut en demander la restitution ou le remboursement de sa valeur.',
     ],
   },
   {
     title: 'Données personnelles',
     body: [
       'Jibly, responsable du traitement, utilise les données du compte, du voyage publié et de la participation pour gérer le jeu, effectuer le tirage et remettre le lot. Ce traitement est nécessaire à l’exécution du présent règlement. Participer au jeu ne vaut pas accord pour recevoir de la publicité.',
-      'Les participations sont supprimées six mois après la remise du lot. Les justificatifs de la personne gagnante sont conservés le temps nécessaire à la vérification, au versement et au respect des obligations comptables.',
+      'Les participations sont supprimées six mois après la remise du lot. Les justificatifs de la personne gagnante sont conservés le temps nécessaire à la vérification, à la remise du lot et au respect des obligations comptables.',
       'Le prénom de la personne gagnante n’est publié qu’avec son accord, qui n’est pas une condition pour recevoir le lot.',
       'Chacun peut demander l’accès à ses données, leur rectification, leur suppression, leur portabilité ou la limitation de leur traitement à contact@jibly.io, et peut saisir l’autorité de protection des données de son pays (en France, la CNIL). Demander la suppression de ses données avant le tirage met fin à la participation.',
     ],
@@ -103,7 +102,7 @@ export default function ReglementPage() {
         Retour au concours
       </Link>
       <h1 className="mt-8 text-3xl sm:text-4xl font-extrabold text-ink-600">
-        Règlement du jeu-concours «&nbsp;Ton billet remboursé&nbsp;»
+        Règlement du jeu-concours «&nbsp;{CONTEST.prize}&nbsp;€ pour ton prochain vol&nbsp;»
       </h1>
       <p className="mt-3 text-[14px] text-ink-400">Version {CONTEST.rulesVersion}</p>
       {ARTICLES.map((a, i) => (

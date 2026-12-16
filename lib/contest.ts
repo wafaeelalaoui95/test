@@ -1,4 +1,4 @@
-// The "billet remboursé" contest: one place for the dates and the rules the
+// The contest (an airline voucher to win): one place for the dates and the rules the
 // code enforces, so the page, the règlement and the API can never disagree.
 //
 // Changing a date or a condition changes the règlement people accept: bump
@@ -6,7 +6,7 @@
 
 export const CONTEST = {
   id: 'billet-2026-12',
-  rulesVersion: '2026-12-v2',
+  rulesVersion: '2026-12-v3',
   // Paris time (UTC+1 in winter).
   startsAt: '2026-12-16T00:00:00+01:00',
   endsAt: '2027-02-07T23:59:59+01:00',
@@ -15,7 +15,8 @@ export const CONTEST = {
   drawLabel: '12 février 2027',
   // The trip must still be ahead when published. No latest date, any route.
   firstDeparture: '2026-12-16',
-  maxPrize: 200,
+  // Value in euros of the voucher, from the airline the winner chooses.
+  prize: 200,
 } as const;
 
 export type ContestPhase = 'before' | 'open' | 'closed';
