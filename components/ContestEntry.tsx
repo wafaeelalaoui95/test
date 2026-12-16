@@ -100,7 +100,7 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
           : `Participations closes. Tirage au sort le ${CONTEST.drawLabel}.`}
       </p>
     );
-  } else if (authLoading || (user && !status && !error)) {
+  } else if ((authLoading && !user) || (user && !status && !error)) {
     content = (
       <div className="flex h-14 items-center" role="status" aria-label="Chargement">
         <Loader2 className="w-6 h-6 animate-spin text-lavender-200" />

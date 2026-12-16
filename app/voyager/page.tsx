@@ -690,10 +690,19 @@ export default function VoyagerPage() {
                 {t.voy_fill_route_prompt}
               </p>
             ) : previewLoading ? (
-              <div className="flex items-center justify-center gap-2.5 py-8 text-[13px] text-ink-400">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>{t.voy_searching_parcels}</span>
-              </div>
+              <>
+                <div className="flex items-center justify-center gap-2.5 py-8 text-[13px] text-ink-400">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{t.voy_searching_parcels}</span>
+                </div>
+                {/* Publishing does not depend on the search, so never wait for it. */}
+                <div className="text-center pb-10">
+                  <Button onClick={switchToPublic}>
+                    {t.voy_publish_trip}
+                    <ArrowRight className="rtl:-scale-x-100 w-4 h-4" />
+                  </Button>
+                </div>
+              </>
             ) : hasResults ? (
               <div>
                 {(hasReturn
@@ -1174,7 +1183,7 @@ export default function VoyagerPage() {
                 <ArrowRight className="rtl:-scale-x-100 w-4 h-4" />
               </Button>
             ) : (
-              <Button disabled={!canNext() || submitting || authLoading} onClick={handlePublicSubmit}>
+              <Button disabled={!canNext() || submitting || (authLoading && !user)} onClick={handlePublicSubmit}>
                 {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plane className="w-4 h-4" />}
                 {t.trip_publish}
               </Button>

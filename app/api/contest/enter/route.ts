@@ -58,11 +58,13 @@ export async function GET() {
   if (!userId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
   const admin = getAdminClient();
-  const entry = await findEntry(admin, userId);
+  const [entry, trip] = await Promise.all([
+    findEntry(admin, userId),
+    findEligibleTrip(admin, userId),
+  ]);
   if (entry.error) return serverError('entry lookup', entry.error.message);
   if (entry.data) return NextResponse.json({ entered: true, trip: toTrip(entry.data) });
 
-  const trip = await findEligibleTrip(admin, userId);
   if (trip.error) return serverError('trip lookup', trip.error.message);
   return NextResponse.json({ entered: false, trip: toTrip(trip.data) });
 }
