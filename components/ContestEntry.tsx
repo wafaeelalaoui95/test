@@ -112,12 +112,12 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
 
   return (
     <section className="overflow-hidden bg-lavender-600">
-      <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 py-14 sm:px-8 sm:py-20 md:grid-cols-[1.1fr_1fr] md:gap-10 lg:gap-16 lg:px-12 lg:py-28">
+      <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 py-14 sm:px-8 sm:py-20 md:grid-cols-[1fr_auto] md:gap-10 lg:px-12 lg:py-24">
         <div>
           <h1 className="text-[clamp(3rem,5.4vw,4.375rem)] font-extrabold leading-[0.95] tracking-[-0.045em] text-cream-50">
             {CONTEST.prize}&nbsp;€ pour ton prochain vol.
           </h1>
-          <p className="mt-6 max-w-md text-[18px] leading-relaxed text-lavender-100 sm:text-[20px]">
+          <p className="mt-6 max-w-lg text-[18px] leading-relaxed text-lavender-100 sm:text-[20px]">
             Publie un voyage sur Jibly et tente de gagner un bon d’achat de la compagnie aérienne de
             ton choix.
           </p>
@@ -147,43 +147,43 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
 /** The prize, drawn as a boarding pass. */
 function Voucher({ entered }: { entered: boolean }) {
   return (
-    <div className="mx-auto w-full max-w-md">
-      <div className="relative rounded-[1.75rem] bg-butter-300 text-ink-600 md:rotate-3">
-        <div className="px-6 pb-6 pt-6 sm:px-8">
-          <div className="flex items-center justify-between text-[15px] font-bold">
+    <div className="mx-auto w-[17.5rem] lg:me-12 lg:w-[19rem]">
+      <div className="relative rotate-3 rounded-3xl bg-butter-300 text-ink-600">
+        <div className="px-6 pb-5 pt-5">
+          <div className="flex items-center justify-between text-[13px] font-bold">
             <span>Jibly</span>
             <span>GIVEAWAY</span>
           </div>
-          <p className="mt-8 text-[20px] font-bold sm:text-[22px]">Bon d’achat</p>
-          <p className="num-display mt-1 text-[clamp(5.5rem,27vw,9rem)] font-extrabold leading-[0.9] tracking-[-0.055em] md:text-[clamp(5.5rem,11.5vw,9rem)]">
+          <p className="mt-6 text-[16px] font-bold">Bon d’achat</p>
+          <p className="num-display mt-1 text-[5rem] font-extrabold leading-[0.95] tracking-[-0.05em] lg:text-[5.5rem]">
             {CONTEST.prize}&nbsp;€
           </p>
         </div>
 
         {/* Perforation: the notches take the colour of the page behind. */}
         <div className="relative h-0 border-t-2 border-dashed border-ink-600/30">
-          <span className="absolute -left-3.5 -top-[15px] h-7 w-7 rounded-full bg-lavender-600" />
-          <span className="absolute -right-3.5 -top-[15px] h-7 w-7 rounded-full bg-lavender-600" />
+          <span className="absolute -left-2.5 -top-[11px] h-5 w-5 rounded-full bg-lavender-600" />
+          <span className="absolute -right-2.5 -top-[11px] h-5 w-5 rounded-full bg-lavender-600" />
         </div>
 
-        <div className="flex items-center justify-between gap-4 px-6 py-6 sm:px-8">
-          <dl className="space-y-3">
+        <div className="flex items-center justify-between gap-4 px-6 py-5">
+          <dl className="space-y-2">
             <div>
-              <dt className="text-[13px] font-medium text-ink-500">Compagnie aérienne</dt>
-              <dd className="text-[17px] font-bold">Au choix</dd>
+              <dt className="text-[12px] font-medium text-ink-500">Compagnie aérienne</dt>
+              <dd className="text-[15px] font-bold leading-snug">Au choix</dd>
             </div>
             <div>
-              <dt className="text-[13px] font-medium text-ink-500">Tirage au sort</dt>
-              <dd className="text-[17px] font-bold">{CONTEST.drawLabel}</dd>
+              <dt className="text-[12px] font-medium text-ink-500">Tirage au sort</dt>
+              <dd className="text-[15px] font-bold leading-snug">{CONTEST.drawLabel}</dd>
             </div>
           </dl>
           {entered ? (
-            <span className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-full bg-lavender-600 text-cream-50">
-              <Check className="h-9 w-9" strokeWidth={3} aria-label="Participation validée" />
+            <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-lavender-600 text-cream-50">
+              <Check className="h-6 w-6" strokeWidth={3} aria-label="Participation validée" />
             </span>
           ) : (
             <Plane
-              className="h-16 w-16 flex-shrink-0 text-lavender-600"
+              className="h-11 w-11 flex-shrink-0 text-lavender-600"
               fill="currentColor"
               strokeWidth={0.5}
               aria-hidden
