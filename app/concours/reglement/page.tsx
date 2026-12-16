@@ -30,7 +30,7 @@ const ARTICLES: { title: string; body: string[] }[] = [
   {
     title: 'Qui peut participer',
     body: [
-      'Le jeu est gratuit et ouvert à toute personne physique âgée d’au moins 18 ans et résidant en France métropolitaine.',
+      'Le jeu est gratuit et ouvert à toute personne physique âgée d’au moins 18 ans, quel que soit son pays de résidence.',
       'Les dirigeants et collaborateurs de Jibly, ainsi que les membres de leur foyer, ne peuvent pas participer.',
     ],
   },
@@ -60,7 +60,7 @@ const ARTICLES: { title: string; body: string[] }[] = [
   {
     title: 'Vérifications et remise du lot',
     body: [
-      'La personne gagnante est informée dans les 3 jours suivant le tirage, à l’adresse e-mail de son compte Jibly. Elle dispose de 7 jours à compter de cet e-mail pour faire vérifier son identité et transmettre son billet d’avion, un justificatif du prix payé et un justificatif de domicile. Le billet doit donc avoir été acheté avant la fin de ce délai, même si le départ a lieu plus tard.',
+      'La personne gagnante est informée dans les 3 jours suivant le tirage, à l’adresse e-mail de son compte Jibly. Elle dispose de 7 jours à compter de cet e-mail pour faire vérifier son identité et transmettre son billet d’avion et un justificatif du prix payé. Le billet doit donc avoir été acheté avant la fin de ce délai, même si le départ a lieu plus tard.',
       'Le billet doit être à son nom et correspondre au trajet et à la date du voyage publié. Un changement de date ou d’horaire décidé par la compagnie aérienne est accepté sur justificatif.',
       'Sans réponse dans ce délai, ou si les conditions du règlement ne sont pas remplies, le lot est attribué au premier suppléant, puis aux suivants, dans les mêmes conditions.',
       'Le remboursement est effectué par virement, sur un compte bancaire au nom de la personne gagnante, dans les 14 jours suivant la validation des justificatifs. Aucun paiement ni numéro de carte bancaire ne lui est demandé.',
@@ -79,7 +79,7 @@ const ARTICLES: { title: string; body: string[] }[] = [
       'Jibly, responsable du traitement, utilise les données du compte, du voyage publié et de la participation pour gérer le jeu, effectuer le tirage et remettre le lot. Ce traitement est nécessaire à l’exécution du présent règlement. Participer au jeu ne vaut pas accord pour recevoir de la publicité.',
       'Les participations sont supprimées six mois après la remise du lot. Les justificatifs de la personne gagnante sont conservés le temps nécessaire à la vérification, au versement et au respect des obligations comptables.',
       'Le prénom de la personne gagnante n’est publié qu’avec son accord, qui n’est pas une condition pour recevoir le lot.',
-      'Chacun peut demander l’accès à ses données, leur rectification, leur suppression, leur portabilité ou la limitation de leur traitement à contact@jibly.io, et peut saisir la CNIL (cnil.fr). Demander la suppression de ses données avant le tirage met fin à la participation.',
+      'Chacun peut demander l’accès à ses données, leur rectification, leur suppression, leur portabilité ou la limitation de leur traitement à contact@jibly.io, et peut saisir l’autorité de protection des données de son pays (en France, la CNIL). Demander la suppression de ses données avant le tirage met fin à la participation.',
     ],
   },
   {

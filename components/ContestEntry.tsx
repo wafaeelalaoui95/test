@@ -163,7 +163,7 @@ export function ContestEntry({ phase }: { phase: ContestPhase }) {
             className="mt-1 w-4 h-4 flex-shrink-0 accent-lavender-500"
           />
           <span>
-            J’ai 18 ans ou plus, j’habite en France métropolitaine et j’accepte le{' '}
+            J’ai 18 ans ou plus et j’accepte le{' '}
             <Link href="/concours/reglement" target="_blank" className="font-semibold underline">
               règlement du concours
             </Link>

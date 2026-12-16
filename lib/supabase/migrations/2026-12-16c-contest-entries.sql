@@ -17,7 +17,7 @@ create table if not exists public.contest_entries (
   arrival_city   text not null,
   departure_date date not null,
   -- The règlement accepted, and when (created_at). Accepting it includes
-  -- declaring to be 18+ and living in metropolitan France.
+  -- declaring to be 18+.
   rules_version  text not null,
   created_at     timestamptz not null default now(),
   unique (contest_id, user_id)

@@ -6,7 +6,7 @@
 
 export const CONTEST = {
   id: 'billet-2026-12',
-  rulesVersion: '2026-12-v1',
+  rulesVersion: '2026-12-v2',
   // Paris time (UTC+1 in winter).
   startsAt: '2026-12-16T00:00:00+01:00',
   endsAt: '2027-02-07T23:59:59+01:00',

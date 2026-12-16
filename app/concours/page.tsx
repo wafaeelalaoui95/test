@@ -1,7 +1,6 @@
 // app/concours/page.tsx
 //
-// Landing page of the contest (the link in the Instagram post). French only:
-// the contest is open to residents of metropolitan France.
+// Landing page of the contest (the link in the Instagram post). In French only.
 
 import Link from 'next/link';
 import { ContestEntry } from '@/components/ContestEntry';
@@ -101,7 +100,7 @@ export default function ConcoursPage() {
       </section>
 
       <p className="mt-16 border-t border-ink-100 pt-6 text-[13px] text-ink-400 leading-relaxed">
-        Jeu gratuit, réservé aux personnes majeures résidant en France métropolitaine. Tirage au
+        Jeu gratuit, réservé aux personnes majeures, quel que soit leur pays de résidence. Tirage au
         sort le {CONTEST.drawLabel}. Organisé par JIBLY LIMITED. Ce jeu n’est ni organisé ni
         sponsorisé par Instagram, Facebook, TikTok, Apple ou Google.{' '}
         <Link href="/concours/reglement" className="font-semibold text-ink-600 underline">
