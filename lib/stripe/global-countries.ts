@@ -47,7 +47,7 @@ export const GLOBAL_BANK_FEE_CENTS = 300;
 
 /**
  * The switch. NEXT_PUBLIC_ so the form and the server always agree. Baked in at
- * build time: changing it in Vercel needs a new deployment.
+ * build time: changing it in Vercel needs a new deployment. On since 2026-12-16.
  */
 export const GLOBAL_PAYOUTS_ON = process.env.NEXT_PUBLIC_GLOBAL_PAYOUTS === '1';
 
