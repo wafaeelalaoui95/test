@@ -27,7 +27,7 @@ import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 const NEARBY_COUNTRY_CODES = new Set(['MA']);
 
 /** How many days after the sender's date a trip on their exact route still counts. */
-export const LATE_WINDOW_DAYS = 15;
+export const LATE_WINDOW_DAYS = 10;
 
 /** YYYY-MM-DD plus `days` (negative to go back). */
 function shiftDate(ymd: string, days: number): string {
@@ -45,6 +45,22 @@ function daysBetween(from: string, to: string): number {
 
 function sameText(a: string | null | undefined, b: string | null | undefined) {
   return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+}
+
+/**
+ * Which of these parcels have already had their alert email. One per parcel,
+ * ever: a sender who ignored it is not asked again, whatever trips come next.
+ * Throws when the check fails, so a database error can never cause a repeat.
+ */
+async function alreadyEmailed(admin: SupabaseClient, requestIds: string[]): Promise<Set<string>> {
+  if (!requestIds.length) return new Set();
+  const { data, error } = await admin
+    .from('trip_match_alerts')
+    .select('request_id')
+    .in('request_id', requestIds)
+    .eq('status', 'sent');
+  if (error) throw new Error(`[match-alerts] already-emailed check failed: ${error.message}`);
+  return new Set((data ?? []).map((a: any) => a.request_id));
 }
 
 export async function queueMatchAlertsForTrip(
@@ -99,7 +115,16 @@ export async function queueMatchAlertsForTrip(
     ? trip.accepted_categories
     : null;
 
+  let emailed: Set<string>;
+  try {
+    emailed = await alreadyEmailed(admin, requests.map((r: any) => r.id));
+  } catch (e: any) {
+    console.error(e?.message);
+    return { queued: 0 };
+  }
+
   const rows = requests
+    .filter((r: any) => !emailed.has(r.id))
     // A traveller who said "documents only" should not be pitched for keys.
     .filter((r: any) => !accepted || accepted.includes(r.item_category))
     .map((r: any) => ({
@@ -221,6 +246,9 @@ export async function buildMatchAlert(admin: SupabaseClient, alert: any) {
  *
  * The row is claimed (pending → sent) before Resend is called, so a double
  * click or two overlapping runs cannot email twice; a failed send puts it back.
+ *
+ * One email per parcel, ever. Once it is out, the parcel's other pending alerts
+ * are dismissed. An alert beyond LATE_WINDOW_DAYS is dismissed, not sent.
  */
 export async function sendMatchAlert(
   admin: SupabaseClient,
@@ -229,6 +257,22 @@ export async function sendMatchAlert(
   const alert = await buildMatchAlert(admin, row);
   if (!alert || alert.stale) return { ok: false, reason: 'stale' };
   if (!alert.toEmail) return { ok: false, reason: 'no_email' };
+
+  let emailed: Set<string>;
+  try {
+    emailed = await alreadyEmailed(admin, [row.request_id]);
+  } catch (e: any) {
+    console.error(e?.message);
+    return { ok: false, reason: 'send_failed' };
+  }
+  if (emailed.size || alert.daysLate > LATE_WINDOW_DAYS) {
+    await admin
+      .from('trip_match_alerts')
+      .update({ status: 'dismissed', decided_at: new Date().toISOString() })
+      .eq('id', row.id)
+      .eq('status', 'pending');
+    return { ok: false, reason: 'handled' };
+  }
 
   const { data: claimed } = await admin
     .from('trip_match_alerts')
@@ -239,13 +283,15 @@ export async function sendMatchAlert(
   if (!claimed?.length) return { ok: false, reason: 'handled' };
 
   try {
-    await getResend().emails.send({
+    // Resend reports a refused email in `error` rather than throwing.
+    const { error } = await getResend().emails.send({
       from: FROM_EMAIL,
       to: alert.toEmail,
       subject: alert.template.subject,
       html: alert.template.html,
       text: alert.template.text,
     });
+    if (error) throw new Error(error.message);
   } catch (e: any) {
     console.error('[match-alerts] send failed:', e?.message);
     await admin
@@ -254,12 +300,15 @@ export async function sendMatchAlert(
       .eq('id', row.id);
     return { ok: false, reason: 'send_failed' };
   }
+
+  await admin
+    .from('trip_match_alerts')
+    .update({ status: 'dismissed', decided_at: new Date().toISOString() })
+    .eq('request_id', row.request_id)
+    .eq('status', 'pending');
   return { ok: true };
 }
 
-// One email per parcel per day, whatever the number of trips posted on it.
-// Anything held back stays pending and goes out on a later run.
-const AUTO_SEND_GAP_MS = 24 * 3_600_000;
 // Bounded so one bad run cannot turn into a mass mailing.
 const AUTO_SEND_MAX_PER_RUN = 50;
 
@@ -287,24 +336,9 @@ export async function autoSendExactAlerts(
   const { data: rows } = await q;
 
   let sent = 0;
-  const emailedThisRun = new Set<string>();
   for (const row of rows ?? []) {
-    if (emailedThisRun.has(row.request_id)) continue;
-    const since = new Date(Date.now() - AUTO_SEND_GAP_MS).toISOString();
-    const { data: recent } = await admin
-      .from('trip_match_alerts')
-      .select('id')
-      .eq('request_id', row.request_id)
-      .eq('status', 'sent')
-      .gte('decided_at', since)
-      .limit(1);
-    if (recent?.length) continue;
-
-    const res = await sendMatchAlert(admin, row);
-    if (res.ok) {
-      sent += 1;
-      emailedThisRun.add(row.request_id);
-    }
+    // sendMatchAlert refuses a parcel that has already had its one email.
+    if ((await sendMatchAlert(admin, row)).ok) sent += 1;
   }
   return { sent };
 }

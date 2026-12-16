@@ -8,9 +8,8 @@ import { requeueOpenTrips, autoSendExactAlerts } from '@/lib/match-alerts';
  * Hourly catch-up for the "a traveller is on your route" emails.
  *
  * Publishing a trip queues and sends at once (/api/trip/announce), which
- * misses a parcel posted AFTER the trip it could ride on, and any alert held
- * back by the one-email-per-parcel-per-day limit. This re-pairs every open
- * trip and sends whatever exact-route alerts are now due. "Nearby" alerts are
+ * misses a parcel posted AFTER the trip it could ride on. This re-pairs every
+ * open trip and sends the exact-route alerts now due, one email per parcel ever. "Nearby" alerts are
  * only queued — they wait for the operator on /admin.
  */
 export const runtime = 'nodejs';
