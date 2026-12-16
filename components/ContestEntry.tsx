@@ -92,8 +92,8 @@ export function ContestEntry({ phase }: { phase: ContestPhase }) {
         <div>
           <p className="text-lg font-bold text-ink-600">Ta participation est enregistrée</p>
           <p className="mt-1 text-[15px] text-ink-400 leading-relaxed">
-            Voyage : {route}. Tirage au sort le {CONTEST.drawLabel}. Garde ton billet : il sera
-            demandé si tu gagnes.
+            Voyage : {route}. Tirage au sort le {CONTEST.drawLabel}. Conserve ton billet et
+            ton justificatif de paiement : ils seront vérifiés si tu gagnes.
           </p>
         </div>
       </div>
@@ -140,10 +140,11 @@ export function ContestEntry({ phase }: { phase: ContestPhase }) {
   } else if (status && !status.trip) {
     content = (
       <>
-        <p className="text-lg font-bold text-ink-600">Publie ton voyage</p>
+        <p className="text-lg font-bold text-ink-600">Publie ton prochain voyage</p>
         <p className="mt-1 mb-4 text-[15px] text-ink-400 leading-relaxed">
-          N’importe quel trajet, à n’importe quelle date à venir. Reviens ensuite ici pour valider ta
-          participation.
+          Indique le trajet, la date et le numéro de ton vol, puis reviens ici pour valider ta
+          participation. Le billet et l’identité de la personne gagnante sont vérifiés avant tout
+          remboursement.
         </p>
         <Link href="/voyager" className={linkButton}>
           Publier mon voyage <ArrowRight className="w-4 h-4" />

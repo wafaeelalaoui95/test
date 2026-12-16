@@ -17,10 +17,10 @@ export const metadata = pageMetadata(
 );
 
 const STEPS = [
-  { title: 'Crée ton compte', body: 'C’est gratuit.' },
+  { title: 'Crée ton compte', body: 'L’inscription est gratuite et réservée aux personnes majeures.' },
   {
     title: 'Publie ton voyage',
-    body: 'Tous les trajets proposés sur Jibly, quelle que soit la date de ton départ.',
+    body: 'Indique le trajet, la date et le numéro de ton vol. Les informations doivent correspondre à ton billet.',
   },
   {
     title: 'Valide ta participation',
@@ -29,6 +29,14 @@ const STEPS = [
 ];
 
 const QUESTIONS = [
+  {
+    q: 'Comment les participations sont-elles contrôlées ?',
+    a: 'Avant tout remboursement, nous vérifions l’identité de la personne gagnante, son billet et le prix payé. Un voyage fictif ou un faux document annule la participation, et le lot revient à la personne suivante du tirage.',
+  },
+  {
+    q: 'Quels voyages sont acceptés ?',
+    a: 'Tout voyage en avion à venir, sur un trajet proposé par Jibly. Le billet doit être à ton nom.',
+  },
   {
     q: 'Qu’est-ce que je peux gagner ?',
     a: `Le remboursement du billet d’avion du voyage que tu as publié, au prix que tu as payé et jusqu’à ${CONTEST.maxPrize} €. Il y a un seul lot.`,
