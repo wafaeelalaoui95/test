@@ -23,6 +23,7 @@ import { Stepper } from '@/components/ui/Stepper';
 import { CountryCityPicker } from '@/components/ui/CountryCityPicker';
 import { useIdentityGate, IdentityReminder } from '@/components/IdentityGate';
 import { PayoutReminder, PayoutCountriesNotice } from '@/components/PayoutSetup';
+import { ContestNudge } from '@/components/ContestEntry';
 import { NearbyCitiesOption } from '@/components/NearbyCitiesOption';
 import {
   ITEM_CATEGORIES,
@@ -389,6 +390,9 @@ export default function VoyagerPage() {
             {t.trip_success_title}
           </h1>
           <p className="text-[16px] text-ink-400 mb-7 leading-relaxed">{t.trip_success_text}</p>
+
+          {/* Only while the contest is open. */}
+          <ContestNudge />
 
           {/* Published without the identity check: say once more that a match
               will need it, and offer to do it now. Nothing once verified. */}

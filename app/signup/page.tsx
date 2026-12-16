@@ -13,6 +13,12 @@ import { userMessage } from '@/lib/user-error';
 import { formatName } from '@/lib/utils';
 import { readUtm } from '@/lib/utm';
 
+// Where to go once signed up (?next=/concours). Internal paths only.
+function nextPath(): string {
+  const next = new URLSearchParams(window.location.search).get('next') ?? '';
+  return /^\/[a-z0-9-][a-z0-9/-]*$/i.test(next) ? next : '/me';
+}
+
 export default function SignupPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
@@ -43,7 +49,7 @@ export default function SignupPage() {
             // signup_source: the campaign link they arrived by, if any
             // (lib/utm.ts) — what the admin's "Campagnes" section counts.
             data: { full_name: formatName(fullName), signup_source: readUtm() },
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=/me`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${nextPath()}`,
           },
         }),
         12000,
@@ -67,7 +73,7 @@ export default function SignupPage() {
 
       if (data.session) {
         // Auto-confirmed (email confirmation disabled in Supabase settings)
-        router.push('/me');
+        router.push(nextPath());
         router.refresh();
       } else {
         // Confirmation email required
