@@ -23,7 +23,7 @@ export async function stripeV2<T = any>(
   opts: { body?: unknown; idempotencyKey?: string; onBehalfOf?: string } = {}
 ): Promise<T> {
   // Stripe recommends a restricted key for payouts in live mode; the main key
-  // is used when none is set.
+  // is used when none is set. Restricted key in Vercel since 2026-12-16.
   const key = (
     process.env.STRIPE_GLOBAL_PAYOUTS_KEY || process.env.STRIPE_SECRET_KEY
   )?.trim();
