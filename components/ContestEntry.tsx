@@ -147,7 +147,7 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
           <span>
             J’ai 18 ans ou plus et j’accepte le{' '}
             <Link href="/concours/reglement" target="_blank" className={textLink}>
-              règlement du concours
+              règlement du giveaway
             </Link>
             .
           </span>
@@ -202,7 +202,7 @@ function Voucher({ entered }: { entered: boolean }) {
         <div className="px-6 pb-6 pt-6 sm:px-8">
           <div className="flex items-center justify-between text-[15px] font-bold">
             <span>Jibly</span>
-            <span>Jeu-concours</span>
+            <span>GIVEAWAY</span>
           </div>
           <p className="mt-8 text-[20px] font-bold sm:text-[22px]">Bon d’achat</p>
           <p className="num-display mt-1 text-[clamp(5.5rem,27vw,9rem)] font-extrabold leading-[0.9] tracking-[-0.055em] md:text-[clamp(5.5rem,11.5vw,9rem)]">
@@ -253,7 +253,7 @@ export function ContestNudge() {
       href="/concours"
       className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-butter-100 px-4 py-3 text-start text-[14px] font-semibold text-ink-600 hover:bg-butter-200 transition-colors"
     >
-      Jeu-concours : valide ta participation pour tenter de gagner {CONTEST.prize} € de bon d’achat
+      GIVEAWAY : valide ta participation pour tenter de gagner {CONTEST.prize} € de bon d’achat
       <ArrowRight className="w-4 h-4 flex-shrink-0" />
     </Link>
   );

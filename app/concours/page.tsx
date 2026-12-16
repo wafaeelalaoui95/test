@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata(
   '/concours',
-  `Jeu-concours : ${CONTEST.prize} € pour ton prochain vol`,
+  `Giveaway : ${CONTEST.prize} € pour ton prochain vol`,
   `Publie ton voyage sur Jibly du ${CONTEST.startLabel} au ${CONTEST.endLabel} et tente de gagner un bon d’achat de ${CONTEST.prize} € de la compagnie aérienne de ton choix.`
 );
 
@@ -42,7 +42,7 @@ const QUESTIONS = [
   },
   {
     q: 'Que se passe-t-il si je gagne ?',
-    a: 'Nous t’écrivons à l’adresse e-mail de ton compte. Tu as 7 jours pour faire vérifier ton identité, envoyer le billet du voyage publié et nous indiquer la compagnie choisie. Mieux vaut donc avoir acheté ton billet avant le tirage.',
+    a: 'Nous t’écrivons à l’adresse e-mail de ton compte. Tu as 7 jours pour faire vérifier ton identité, envoyer le billet du voyage publié et nous indiquer la compagnie choisie.',
   },
 ];
 
@@ -62,7 +62,7 @@ export default function ConcoursPage() {
               {STEPS.map((s, i) => (
                 <li
                   key={s.title}
-                  className="grid grid-cols-[3rem_1fr] sm:grid-cols-[5rem_1fr] items-baseline border-t border-ink-200 py-6 last:border-b"
+                  className="grid grid-cols-[3rem_1fr] sm:grid-cols-[5rem_1fr] items-baseline pb-9 last:pb-0"
                 >
                   <span className="num-display text-3xl sm:text-4xl font-extrabold text-lavender-500">
                     {i + 1}
@@ -80,7 +80,7 @@ export default function ConcoursPage() {
             <h2 className={sectionTitle}>Tes questions</h2>
             <div>
               {QUESTIONS.map((item) => (
-                <details key={item.q} className="group border-t border-ink-200 last:border-b">
+                <details key={item.q} className="group">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[17px] sm:text-lg font-bold text-ink-600 [&::-webkit-details-marker]:hidden">
                     {item.q}
                     <Plus className="h-5 w-5 flex-shrink-0 text-lavender-500 transition-transform group-open:rotate-45" />

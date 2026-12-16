@@ -9,8 +9,8 @@ import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata(
   '/concours/reglement',
-  'Règlement du jeu-concours',
-  'Règlement complet du jeu-concours Jibly : conditions, lot, tirage au sort et données personnelles.'
+  'Règlement du giveaway',
+  'Règlement complet du giveaway Jibly : conditions, lot, tirage au sort et données personnelles.'
 );
 
 const ARTICLES: { title: string; body: string[] }[] = [
@@ -99,10 +99,10 @@ export default function ReglementPage() {
   return (
     <div className="mx-auto max-w-3xl px-5 sm:px-8 py-12 sm:py-16">
       <Link href="/concours" className="text-[14px] font-semibold text-ink-500 underline">
-        Retour au concours
+        Retour au giveaway
       </Link>
       <h1 className="mt-8 text-3xl sm:text-4xl font-extrabold text-ink-600">
-        Règlement du jeu-concours «&nbsp;{CONTEST.prize}&nbsp;€ pour ton prochain vol&nbsp;»
+        Règlement du giveaway «&nbsp;{CONTEST.prize}&nbsp;€ pour ton prochain vol&nbsp;»
       </h1>
       <p className="mt-3 text-[14px] text-ink-400">Version {CONTEST.rulesVersion}</p>
       {ARTICLES.map((a, i) => (
