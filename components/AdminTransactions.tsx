@@ -16,7 +16,7 @@ import type { Status, Step } from '@/lib/admin-transactions';
 // chat. Every stored column is still there, closed, under « Détails techniques »:
 // those with a French label first, the rest under their raw name.
 
-type Row = {
+export type Row = {
   id: string;
   createdAt: string;
   route: string;
@@ -271,50 +271,67 @@ export function AdminTransactions() {
       )}
 
       {shown.length > 0 && (
-        <ul className="bg-white rounded-2xl border border-ink-50 divide-y divide-ink-50 overflow-hidden">
-          {shown.map((r) => {
-            const open = openId === r.id;
-            return (
-              <li key={r.id}>
-                <button
-                  onClick={() => setOpenId(open ? null : r.id)}
-                  aria-expanded={open}
-                  className="w-full text-start px-5 py-4 hover:bg-cream-50 flex items-center gap-4"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[14px] font-semibold text-ink-600 flex items-center gap-1.5">
-                      <span className="sm:truncate">
-                        {r.item ?? '(sans objet)'} · {r.route}
-                      </span>
-                      {r.hasPhoto && <ImageIcon className="w-3.5 h-3.5 text-ink-300 flex-shrink-0" />}
-                    </div>
-                    <div className="text-[13px] text-ink-400 sm:truncate">
-                      {r.senderName ?? '?'} → {r.travelerName ?? '?'} · {fmtDay(r.createdAt)}
-                    </div>
-                    <StepLine step={r.step} />
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 items-end flex-shrink-0">
-                    <div className="text-[13px] text-ink-500 text-end tabular-nums">
-                      {r.euros != null ? eur(r.euros) : '—'}
-                      {!r.paid && r.euros != null && <div className="text-[11px] text-ink-300">non payé</div>}
-                    </div>
-                    <span
-                      className={`text-[12px] font-medium px-2.5 py-1 rounded-full border max-w-[9rem] sm:max-w-none text-center ${toneOf(r.status.code)}`}
-                    >
-                      {r.status.label}
-                    </span>
-                  </div>
-                  <ChevronDown
-                    className={`w-4 h-4 text-ink-300 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
-                  />
-                </button>
-                {open && <TransactionDetail id={r.id} onChange={load} />}
-              </li>
-            );
-          })}
-        </ul>
+        <TransactionList rows={shown} openId={openId} onOpen={setOpenId} onChange={load} />
       )}
     </div>
+  );
+}
+
+/** Booking lines that open into their full detail. Also used by AdminPerson. */
+export function TransactionList({
+  rows,
+  openId,
+  onOpen,
+  onChange,
+}: {
+  rows: Row[];
+  openId: string | null;
+  onOpen: (id: string | null) => void;
+  onChange: () => Promise<void>;
+}) {
+  return (
+    <ul className="bg-white rounded-2xl border border-ink-50 divide-y divide-ink-50 overflow-hidden">
+      {rows.map((r) => {
+        const open = openId === r.id;
+        return (
+          <li key={r.id}>
+            <button
+              onClick={() => onOpen(open ? null : r.id)}
+              aria-expanded={open}
+              className="w-full text-start px-5 py-4 hover:bg-cream-50 flex items-center gap-4"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="text-[14px] font-semibold text-ink-600 flex items-center gap-1.5">
+                  <span className="sm:truncate">
+                    {r.item ?? '(sans objet)'} · {r.route}
+                  </span>
+                  {r.hasPhoto && <ImageIcon className="w-3.5 h-3.5 text-ink-300 flex-shrink-0" />}
+                </div>
+                <div className="text-[13px] text-ink-400 sm:truncate">
+                  {r.senderName ?? '?'} → {r.travelerName ?? '?'} · {fmtDay(r.createdAt)}
+                </div>
+                <StepLine step={r.step} />
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 items-end flex-shrink-0">
+                <div className="text-[13px] text-ink-500 text-end tabular-nums">
+                  {r.euros != null ? eur(r.euros) : '—'}
+                  {!r.paid && r.euros != null && <div className="text-[11px] text-ink-300">non payé</div>}
+                </div>
+                <span
+                  className={`text-[12px] font-medium px-2.5 py-1 rounded-full border max-w-[9rem] sm:max-w-none text-center ${toneOf(r.status.code)}`}
+                >
+                  {r.status.label}
+                </span>
+              </div>
+              <ChevronDown
+                className={`w-4 h-4 text-ink-300 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {open && <TransactionDetail id={r.id} onChange={onChange} />}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -672,7 +689,7 @@ function PersonCard({
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+export function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="rounded-2xl border border-ink-50 bg-white px-4 py-3.5 min-w-0">
       <h4 className="text-[12px] font-semibold text-ink-300 mb-1.5">{title}</h4>
@@ -682,7 +699,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Label / value lines; a line with nothing in it is not shown at all. */
-function Facts({ rows }: { rows: [string, ReactNode][] }) {
+export function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="flex flex-col gap-1.5">
       {rows
@@ -697,7 +714,7 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
   );
 }
 
-function Block({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+export function Block({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
   return (
     <details open={open} className="rounded-2xl border border-ink-50 bg-white min-w-0">
       <summary className="cursor-pointer px-4 py-3 font-semibold text-ink-600 text-[14px]">{title}</summary>
@@ -741,7 +758,7 @@ function Empty({ text = 'Aucune donnée.' }: { text?: string }) {
 }
 
 /** Every column of a row: labelled when known, raw name otherwise. */
-function Fields({
+export function Fields({
   obj,
   signed,
   nameOf,

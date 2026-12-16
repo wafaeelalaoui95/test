@@ -13,6 +13,8 @@ import { AdminTransactions } from '@/components/AdminTransactions';
 import { AdminBroadcast } from '@/components/AdminBroadcast';
 import { AdminCampaigns } from '@/components/AdminCampaigns';
 import { AdminUnfinishedPayments } from '@/components/AdminUnfinishedPayments';
+import { AdminSearch } from '@/components/AdminSearch';
+import { AdminPerson } from '@/components/AdminPerson';
 
 /**
  * Operator console — only the tools that read and act on real data.
@@ -46,6 +48,9 @@ const STORAGE_KEY = 'jibly_admin_section';
 export function AdminPageClient() {
   const { t } = useI18n();
   const [active, setActive] = useState<SectionId | null>(null);
+  // The person found with the search bar. Shown instead of the sections, which
+  // come back as they were once it is closed.
+  const [personId, setPersonId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -75,7 +80,9 @@ export function AdminPageClient() {
           </h1>
         </div>
 
-        <nav className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2 mb-10">
+        <AdminSearch onPick={setPersonId} />
+
+        {!personId && <nav className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2 mb-10">
           {SECTIONS.map((s) => {
             const on = s.id === active;
             return (
@@ -94,9 +101,11 @@ export function AdminPageClient() {
               </button>
             );
           })}
-        </nav>
+        </nav>}
 
-        {current ? (
+        {personId ? (
+          <AdminPerson key={personId} id={personId} onClose={() => setPersonId(null)} />
+        ) : current ? (
           // key: switching sections remounts, so each one loads fresh data.
           <current.Component key={current.id} />
         ) : (
