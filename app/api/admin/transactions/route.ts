@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/admin';
 import { DISPUTE_SETTLED_FILTER } from '@/lib/disputes';
-import { nextStep, refundableEuros, statusOf, type StepFacts } from '@/lib/admin-transactions';
+import { nextStep, refundableEuros, refundBlocked, statusOf, type StepFacts } from '@/lib/admin-transactions';
 import { GLOBAL_PAYOUTS_ON } from '@/lib/stripe/global-countries';
 import { travelerOwedEuros } from '@/lib/purchase';
 
@@ -257,6 +257,7 @@ export async function GET(req: NextRequest) {
     // What the traveller was sent once it has left, what they are due before.
     travelerEuros: row.transfer_amount != null ? row.transfer_amount / 100 : travelerOwedEuros(row),
     refundableEuros: refundableEuros(row),
+    refundBlocked: refundBlocked(row, facts),
     sender: sender ? { ...sender, email: senderEmail } : null,
     traveler: traveler ? { ...traveler, email: travelerEmail } : null,
     trip,

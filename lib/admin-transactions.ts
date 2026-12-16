@@ -68,6 +68,18 @@ export function refundableEuros(b: any): number {
   return Math.max(0, (b.payment_amount ?? 0) - (b.refunded_amount ?? 0) - (b.purchase_refund_cents ?? 0)) / 100;
 }
 
+/** Why this booking cannot be refunded from the admin, or null if it can. */
+export function refundBlocked(b: any, f: StepFacts): string | null {
+  if (b.payment_status !== 'captured' || refundableEuros(b) <= 0) return 'Rien à rembourser.';
+  // A bank transfer outside Europe cannot be taken back (lib/stripe/release.ts).
+  if (b.transfer_id && !b.transfer_id.startsWith('tr_'))
+    return 'Le voyageur a été payé par virement hors Europe, qui ne peut pas être repris.';
+  // Refunding while it is on its way would pay the same money out twice.
+  if (!b.transfer_id && ['funding', 'sending', 'posted', 'needs_review'].includes(f.globalStatus ?? ''))
+    return 'Un virement au voyageur est déjà en cours.';
+  return null;
+}
+
 export function nextStep(b: any, f: StepFacts, now = Date.now()): Step {
   // A report holds the money whatever else is true, even on a cancelled booking.
   if (f.openDispute) return todo('Trancher le signalement');

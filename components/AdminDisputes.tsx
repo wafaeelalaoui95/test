@@ -66,8 +66,13 @@ const PAYOUT_TONE: Record<string, string> = {
   block: 'bg-blush-50 text-blush-500',
 };
 
+/** What the decision needs to know — also built by AdminTransactions. */
+export type DisputeTarget = Pick<AdminDispute, 'id' | 'status' | 'settled' | 'reporter' | 'reported' | 'travelerSide'> & {
+  booking: { euros: number; paymentStatus: string; paidOut: boolean } | null;
+};
+
 /** Can the tick-box do anything on this booking? */
-function canPay(d: AdminDispute): boolean {
+function canPay(d: DisputeTarget): boolean {
   return !!d.booking && !d.booking.paidOut && d.booking.paymentStatus === 'captured';
 }
 
@@ -93,9 +98,6 @@ export const STATUS_LABELS: Record<string, string> = {
 export function AdminDisputes() {
   const [disputes, setDisputes] = useState<AdminDispute[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [payTraveler, setPayTraveler] = useState<Record<string, boolean>>({});
   const [results, setResults] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
@@ -114,36 +116,12 @@ export function AdminDisputes() {
     load();
   }, [load]);
 
-  async function decide(id: string, status: string, pay: boolean) {
-    if (pay && status !== 'investigating') {
-      const ok = window.confirm(
-        'Envoyer le paiement au voyageur maintenant ? La livraison sera close sans le code, et le virement part tout de suite.'
-      );
-      if (!ok) return;
-    }
-    setBusyId(id);
-    try {
-      const r = await fetch('/api/admin/disputes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          disputeId: id,
-          status,
-          note: notes[id]?.trim() || undefined,
-          payTraveler: pay && status !== 'investigating',
-        }),
-      });
-      if (!r.ok) throw new Error(String(r.status));
-      const d = await r.json();
-      if (d.payout) setResults((p) => ({ ...p, [id]: outcomeText(d.payout) }));
-      // Re-read rather than patching in place: settling one dispute can free a
-      // payout on the booking, and the list is where that becomes visible.
-      await load();
-    } catch (e: any) {
-      setError(`décision refusée (${e.message})`);
-    } finally {
-      setBusyId(null);
-    }
+  // Re-read rather than patching in place: settling one dispute can free a
+  // payout on the booking, and the list is where that becomes visible. The
+  // result is kept here because the row moves from one list to the other.
+  async function decided(id: string, result: string | null) {
+    if (result) setResults((p) => ({ ...p, [id]: result }));
+    await load();
   }
 
   if (error && !disputes) {
@@ -168,8 +146,8 @@ export function AdminDisputes() {
         voyageur est bloqué sur cette réservation. Pour que le voyageur soit
         payé tout de suite, coche « Envoyer le paiement au voyageur » avant de
         trancher. Sans la case, il faut encore le code de l&apos;expéditeur ou la
-        clôture automatique. Trancher ne rembourse personne — pour ça, utilise
-        l&apos;outil de remboursement plus bas.
+        clôture automatique. Trancher ne rembourse personne : le remboursement
+        se fait dans la transaction.
       </p>
 
       {error && (
@@ -246,84 +224,10 @@ export function AdminDisputes() {
               </div>
 
               <div className="px-5 py-3 bg-cream-100 border-t border-blush-200/60">
-                <textarea
-                  value={notes[d.id] ?? ''}
-                  onChange={(e) => setNotes((p) => ({ ...p, [d.id]: e.target.value }))}
-                  placeholder="Note interne : ce que tu as vérifié, et pourquoi tu tranches comme ça."
-                  rows={2}
-                  className="w-full text-[13px] rounded-xl border border-ink-100 px-3 py-2 bg-white resize-none focus:outline-none focus:ring-2 focus:ring-lavender-500/30"
-                />
-                <label
-                  className={`mt-2 flex items-center gap-2 text-[13px] font-semibold ${
-                    canPay(d) ? 'text-ink-600 cursor-pointer' : 'text-ink-300'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    disabled={!canPay(d)}
-                    checked={!!payTraveler[d.id] && canPay(d)}
-                    onChange={(e) =>
-                      setPayTraveler((p) => ({ ...p, [d.id]: e.target.checked }))
-                    }
-                    className="w-4 h-4 accent-mint-500"
-                  />
-                  Envoyer le paiement au voyageur
-                  {d.booking && (
-                    <span className="font-normal text-ink-400">
-                      ({formatEuros(d.booking.euros)} payés par l&apos;expéditeur, moins la commission)
-                    </span>
-                  )}
-                </label>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  <button
-                    type="button"
-                    disabled={busyId === d.id}
-                    onClick={() => decide(d.id, 'investigating', false)}
-                    className="px-3 py-1.5 rounded-full bg-white border border-ink-100 text-ink-500 text-[12px] font-semibold hover:bg-ink-50 disabled:opacity-50"
-                  >
-                    En cours d&apos;examen
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === d.id}
-                    onClick={() => decide(d.id, 'resolved_for_reporter', !!payTraveler[d.id])}
-                    className="px-3 py-1.5 rounded-full bg-ink-500 text-cream-50 text-[12px] font-semibold hover:bg-ink-600 disabled:opacity-50"
-                  >
-                    Raison {d.reporter ? `à ${d.reporter}` : 'au signaleur'}
-                    {d.travelerSide === 'reporter' && ' (voyageur)'}
-                    {d.travelerSide === 'reported' && ' (expéditeur)'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === d.id}
-                    onClick={() => decide(d.id, 'resolved_for_reported', !!payTraveler[d.id])}
-                    className="px-3 py-1.5 rounded-full bg-mint-500 text-cream-50 text-[12px] font-semibold hover:opacity-90 disabled:opacity-50"
-                  >
-                    Raison {d.reported ? `à ${d.reported}` : 'à l’autre partie'}
-                    {d.travelerSide === 'reported' && ' (voyageur)'}
-                    {d.travelerSide === 'reporter' && ' (expéditeur)'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === d.id}
-                    onClick={() => decide(d.id, 'closed', !!payTraveler[d.id])}
-                    className="px-3 py-1.5 rounded-full bg-white border border-ink-100 text-ink-400 text-[12px] font-semibold hover:bg-ink-50 disabled:opacity-50"
-                  >
-                    Clore sans suite
-                  </button>
-                  {busyId === d.id && (
-                    <Loader2 className="w-4 h-4 animate-spin text-ink-300 self-center" />
-                  )}
-                </div>
+                <DisputeDecision d={d} onDone={(r) => decided(d.id, r)} />
                 {results[d.id] && (
                   <p className="mt-2 text-[12px] font-semibold text-ink-600">{results[d.id]}</p>
                 )}
-                <p className="mt-2 text-[12px] text-ink-400 leading-relaxed">
-                  <AlertTriangle className="w-3 h-3 inline -mt-0.5 me-1 text-butter-600" />
-                  Trancher ne rembourse jamais l&apos;expéditeur. Si l&apos;argent doit
-                  repartir, laisse la case décochée et utilise l&apos;outil de
-                  remboursement.
-                </p>
               </div>
             </div>
           ))}
@@ -360,17 +264,7 @@ export function AdminDisputes() {
                   >
                     {d.booking.payout.text}
                   </span>
-                  {canPay(d) && (
-                    <button
-                      type="button"
-                      disabled={busyId === d.id}
-                      onClick={() => decide(d.id, d.status, true)}
-                      className="px-3 py-1 rounded-full bg-mint-500 text-cream-50 font-semibold hover:opacity-90 disabled:opacity-50"
-                    >
-                      Envoyer le paiement au voyageur
-                    </button>
-                  )}
-                  {busyId === d.id && <Loader2 className="w-4 h-4 animate-spin text-ink-300" />}
+                  <DisputeDecision d={d} onDone={(r) => decided(d.id, r)} />
                 </div>
               )}
               {results[d.id] && (
@@ -382,6 +276,154 @@ export function AdminDisputes() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The decision itself, wherever the report is shown: four buttons and the
+ * payout tick-box while it is live, only « Envoyer le paiement » once settled.
+ * Says what happened to the money through onDone, so the caller can refresh.
+ */
+export function DisputeDecision({
+  d,
+  onDone,
+}: {
+  d: DisputeTarget;
+  onDone: (result: string | null) => void | Promise<void>;
+}) {
+  const [note, setNote] = useState('');
+  const [pay, setPay] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function decide(status: string, payNow: boolean) {
+    const sending = payNow && canPay(d) && status !== 'investigating';
+    if (
+      sending &&
+      !window.confirm(
+        'Envoyer le paiement au voyageur maintenant ? La livraison sera close sans le code, et le virement part tout de suite.'
+      )
+    )
+      return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetch('/api/admin/disputes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          disputeId: d.id,
+          status,
+          note: note.trim() || undefined,
+          payTraveler: sending,
+        }),
+      });
+      if (!r.ok) throw new Error(String(r.status));
+      const res = await r.json();
+      await onDone(res.payout ? outcomeText(res.payout) : null);
+    } catch {
+      // The answer can be lost after the server acted: never invite a blind retry.
+      setError('Pas de confirmation du serveur. Rechargez la page pour voir où en est la réservation avant de réessayer.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const failed = error && <p className="mt-2 text-[12px] text-blush-500">{error}</p>;
+
+  if (d.settled) {
+    if (!canPay(d)) return null;
+    return (
+      <>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => decide(d.status, true)}
+          className="px-3 py-1 rounded-full bg-mint-500 text-cream-50 text-[12px] font-semibold hover:opacity-90 disabled:opacity-50"
+        >
+          Envoyer le paiement au voyageur
+        </button>
+        {busy && <Loader2 className="w-4 h-4 animate-spin text-ink-300" />}
+        {failed}
+      </>
+    );
+  }
+
+  const button = 'px-3 py-1.5 rounded-full text-[12px] font-semibold disabled:opacity-50';
+  return (
+    <div>
+      <textarea
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="Note interne : ce que tu as vérifié, et pourquoi tu tranches comme ça."
+        rows={2}
+        className="w-full text-[13px] rounded-xl border border-ink-100 px-3 py-2 bg-white resize-none focus:outline-none focus:ring-2 focus:ring-lavender-500/30"
+      />
+      <label
+        className={`mt-2 flex items-center gap-2 text-[13px] font-semibold ${
+          canPay(d) ? 'text-ink-600 cursor-pointer' : 'text-ink-300'
+        }`}
+      >
+        <input
+          type="checkbox"
+          disabled={!canPay(d)}
+          checked={pay && canPay(d)}
+          onChange={(e) => setPay(e.target.checked)}
+          className="w-4 h-4 accent-mint-500"
+        />
+        Envoyer le paiement au voyageur
+        {d.booking && (
+          <span className="font-normal text-ink-400">
+            ({formatEuros(d.booking.euros)} payés par l&apos;expéditeur, moins la commission)
+          </span>
+        )}
+      </label>
+      <div className="flex flex-wrap gap-2 mt-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => decide('investigating', false)}
+          className={`${button} bg-white border border-ink-100 text-ink-500 hover:bg-ink-50`}
+        >
+          En cours d&apos;examen
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => decide('resolved_for_reporter', pay)}
+          className={`${button} bg-ink-500 text-cream-50 hover:bg-ink-600`}
+        >
+          Raison {d.reporter ? `à ${d.reporter}` : 'au signaleur'}
+          {d.travelerSide === 'reporter' && ' (voyageur)'}
+          {d.travelerSide === 'reported' && ' (expéditeur)'}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => decide('resolved_for_reported', pay)}
+          className={`${button} bg-mint-500 text-cream-50 hover:opacity-90`}
+        >
+          Raison {d.reported ? `à ${d.reported}` : 'à l’autre partie'}
+          {d.travelerSide === 'reported' && ' (voyageur)'}
+          {d.travelerSide === 'reporter' && ' (expéditeur)'}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => decide('closed', pay)}
+          className={`${button} bg-white border border-ink-100 text-ink-400 hover:bg-ink-50`}
+        >
+          Clore sans suite
+        </button>
+        {busy && <Loader2 className="w-4 h-4 animate-spin text-ink-300 self-center" />}
+      </div>
+      {failed}
+      <p className="mt-2 text-[12px] text-ink-400 leading-relaxed">
+        <AlertTriangle className="w-3 h-3 inline -mt-0.5 me-1 text-butter-600" />
+        Trancher ne rembourse jamais l&apos;expéditeur. Si l&apos;argent doit lui
+        revenir, laisse la case décochée et rembourse dans la transaction.
+      </p>
     </div>
   );
 }

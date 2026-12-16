@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, Loader2, Search, Image as ImageIcon, ExternalLink, ArrowRight, Clock, Copy, Check } from 'lucide-react';
-import { CATEGORY_LABELS, STATUS_LABELS } from '@/components/AdminDisputes';
+import { CATEGORY_LABELS, STATUS_LABELS, DisputeDecision } from '@/components/AdminDisputes';
+import { BookingRefund } from '@/components/BookingRefund';
+import { isDisputeSettled } from '@/lib/disputes';
 import type { Status, Step } from '@/lib/admin-transactions';
 
 // =============================================================================
@@ -34,6 +36,7 @@ type Detail = {
   bank: 'ready' | 'checking' | 'rejected' | 'missing' | null;
   travelerEuros: number;
   refundableEuros: number;
+  refundBlocked: string | null;
   sender: Record<string, any> | null;
   traveler: Record<string, any> | null;
   trip: Record<string, any> | null;
@@ -179,16 +182,19 @@ export function AdminTransactions() {
   const [filter, setFilter] = useState('todo');
   const [openId, setOpenId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let off = false;
-    fetch('/api/admin/transactions')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d) => !off && setRows(d.transactions))
-      .catch(() => !off && setError('Impossible de charger les transactions. Rechargez la page.'));
-    return () => {
-      off = true;
-    };
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch('/api/admin/transactions');
+      if (!r.ok) throw new Error(String(r.status));
+      setRows((await r.json()).transactions);
+    } catch {
+      setError('Impossible de charger les transactions. Rechargez la page.');
+    }
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const needle = q.trim().toLowerCase();
   const shown = useMemo(() => {
@@ -203,8 +209,12 @@ export function AdminTransactions() {
           .toLowerCase()
           .includes(needle)
       );
-    return rows.filter(FILTERS.find((x) => x.id === filter)!.match);
-  }, [rows, needle, filter]);
+    // The open row stays put even once it no longer belongs here: acting on a
+    // booking often takes it out of « À traiter », and the result of the action
+    // is written inside it.
+    const match = FILTERS.find((x) => x.id === filter)!.match;
+    return rows.filter((r) => match(r) || r.id === openId);
+  }, [rows, needle, filter, openId]);
 
   if (error) return <p className="text-[14px] text-blush-500">{error}</p>;
   if (!rows)
@@ -226,6 +236,7 @@ export function AdminTransactions() {
                 onClick={() => {
                   setFilter(f.id);
                   setQ('');
+                  setOpenId(null);
                 }}
                 aria-pressed={on}
                 className={`px-3.5 py-2 rounded-full text-[13px] font-medium border ${
@@ -297,7 +308,7 @@ export function AdminTransactions() {
                     className={`w-4 h-4 text-ink-300 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
                   />
                 </button>
-                {open && <TransactionDetail id={r.id} />}
+                {open && <TransactionDetail id={r.id} onChange={load} />}
               </li>
             );
           })}
@@ -327,22 +338,40 @@ const BANK: Record<NonNullable<Detail['bank']>, string> = {
   missing: 'Coordonnées bancaires manquantes',
 };
 
-function TransactionDetail({ id }: { id: string }) {
+function TransactionDetail({ id, onChange }: { id: string; onChange: () => Promise<void> }) {
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let off = false;
-    fetch(`/api/admin/transactions?id=${encodeURIComponent(id)}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((x) => !off && setD(x))
-      .catch(() => !off && setError('Impossible de charger le détail. Réessayez.'));
-    return () => {
-      off = true;
-    };
+  const [done, setDone] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/admin/transactions?id=${encodeURIComponent(id)}`);
+      if (!r.ok) throw new Error(String(r.status));
+      setD(await r.json());
+      setError(null);
+    } catch {
+      setError('Impossible de charger le détail. Rechargez la page.');
+    }
   }, [id]);
 
-  if (error) return <p className="px-5 pb-5 text-[13px] text-blush-500">{error}</p>;
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // After money moved or a report was settled: say so, then re-read both.
+  async function acted(result: string | null) {
+    setDone(result ?? 'Décision enregistrée.');
+    await Promise.all([load(), onChange()]);
+  }
+
+  if (error)
+    return (
+      <div className="px-5 pb-5 text-[13px]">
+        {done && <p className="font-semibold text-ink-600">{done}</p>}
+        <p className="text-blush-500">{error}</p>
+      </div>
+    );
   if (!d)
     return (
       <div className="px-5 pb-5 flex items-center gap-2 text-[13px] text-ink-400">
@@ -358,6 +387,9 @@ function TransactionDetail({ id }: { id: string }) {
       : uid && uid === d.traveler?.id
       ? `${d.traveler?.full_name ?? 'Voyageur'} (voyageur)`
       : uid ?? '—';
+
+  const personName = (uid: string | null): string | null =>
+    uid === d.sender?.id ? d.sender?.full_name ?? null : uid === d.traveler?.id ? d.traveler?.full_name ?? null : null;
 
   // Photos of the parcel, wherever they were saved. The same file is often on
   // the request, the booking and the declaration: shown once. Profile pictures
@@ -407,11 +439,9 @@ function TransactionDetail({ id }: { id: string }) {
             Ouvrir dans Stripe <ExternalLink className="w-3 h-3" />
           </a>
         )}
-        {d.status.code === 'dispute' && <span className="text-ink-400">À trancher dans « Signalements ».</span>}
-        {d.status.code === 'cancelled_owed' && (
-          <span className="text-ink-400">À rembourser dans « Rembourser », avec cet identifiant.</span>
-        )}
       </div>
+
+      {done && <p role="status" className="rounded-xl bg-mint-50 px-4 py-3 font-semibold text-ink-600">{done}</p>}
 
       <ol className="flex flex-wrap gap-x-6 gap-y-2">
         {timeline.map(([k, v]) => (
@@ -460,6 +490,18 @@ function TransactionDetail({ id }: { id: string }) {
               ['Prix d’achat déclaré', b.purchase_paid_eur != null ? eur(Number(b.purchase_paid_eur)) : null],
             ]}
           />
+          {!d.refundBlocked ? (
+            <BookingRefund
+              bookingId={b.id}
+              maxEuros={d.refundableEuros}
+              travelerPaid={!!b.transfer_id}
+              travelerDue={!b.transfer_id && b.status !== 'cancelled'}
+              startOpen={d.status.code === 'cancelled_owed'}
+              onDone={acted}
+            />
+          ) : (
+            b.payment_status === 'captured' && <p className="mt-2 text-ink-400">{d.refundBlocked}</p>
+          )}
         </Card>
       </div>
 
@@ -476,6 +518,29 @@ function TransactionDetail({ id }: { id: string }) {
                 </div>
                 {x.description && <p className="text-ink-500 whitespace-pre-wrap break-words mt-0.5">{x.description}</p>}
                 {x.admin_notes && <p className="text-ink-400 mt-0.5">Votre note : {x.admin_notes}</p>}
+                <div className="mt-2">
+                  <DisputeDecision
+                    d={{
+                      id: x.id,
+                      status: x.status,
+                      settled: isDisputeSettled(x.status),
+                      reporter: personName(x.reporter_id),
+                      reported: personName(x.reported_user_id),
+                      travelerSide:
+                        b.traveler_user_id && x.reporter_id === b.traveler_user_id
+                          ? 'reporter'
+                          : b.traveler_user_id && x.reported_user_id === b.traveler_user_id
+                          ? 'reported'
+                          : null,
+                      booking: {
+                        euros: (b.payment_amount ?? 0) / 100,
+                        paymentStatus: b.payment_status,
+                        paidOut: !!b.transfer_id,
+                      },
+                    }}
+                    onDone={acted}
+                  />
+                </div>
               </div>
             ))}
           </div>
