@@ -11,6 +11,7 @@ import { getSiteUrl } from '@/lib/site-url';
 import { SHARE_IMAGE } from '@/lib/seo';
 import { UtmCapture } from '@/components/UtmCapture';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
+import { NativeApp } from '@/components/NativeApp';
 
 const siteUrl = getSiteUrl();
 
@@ -71,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen bg-cream-50 text-ink-500">
         <I18nProvider>
           <AuthProvider>
+            <NativeApp />
             <MessagingProvider>
               <Navbar />
               <main className="relative">{children}</main>

@@ -1,0 +1,44 @@
+# Cloud builds of the Jibly app (codemagic.io). Started by hand, never on push.
+# Test builds that need no account run on GitHub: .github/workflows/mobile.yml.
+
+definitions:
+  scripts:
+    - &install
+      name: Install and sync
+      script: |
+        set -e
+        cd mobile
+        npm ci
+        npx cap sync
+
+workflows:
+  ios-testflight:
+    name: iPhone - send to TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      # Name given to the App Store Connect key in Codemagic.
+      app_store_connect: jibly
+    environment:
+      node: 22
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: io.jibly.app
+    scripts:
+      - *install
+      - name: Number and sign the build
+        script: |
+          set -e
+          # Apple refuses two uploads with the same build number.
+          sed -i "" "s/CURRENT_PROJECT_VERSION = .*;/CURRENT_PROJECT_VERSION = $PROJECT_BUILD_NUMBER;/" \
+            mobile/ios/App/App.xcodeproj/project.pbxproj
+          xcode-project use-profiles
+      - name: Build
+        script: xcode-project build-ipa --project mobile/ios/App/App.xcodeproj --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

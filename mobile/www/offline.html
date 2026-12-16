@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jibly</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    background: #FBF8F2; color: #2C2620; text-align: center;
+    font-family: system-ui, -apple-system, Roboto, sans-serif;
+    padding: 24px; box-sizing: border-box;
+  }
+  .card { max-width: 340px; }
+  img { width: 72px; height: 72px; border-radius: 18px; }
+  h1 { font-size: 1.375rem; margin: 20px 0 8px; }
+  p { margin: 0 0 6px; line-height: 1.5; color: #5A5145; }
+  .en { font-size: .875rem; color: #6F6559; margin-top: 14px; }
+  a {
+    display: inline-block; margin-top: 22px; border-radius: 999px; padding: 13px 28px;
+    background: #5B41C9; color: #fff; font-weight: 600; text-decoration: none;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <img src="icon.png" alt="">
+    <h1>Pas de connexion</h1>
+    <p>Jibly a besoin d’internet pour afficher vos envois et vos messages. Vérifiez votre connexion puis réessayez.</p>
+    <p class="en">You’re offline. Check your connection and try again.</p>
+    <a href="https://jibly.io/">Réessayer</a>
+  </div>
+  <script>
+    // Reopen Jibly by itself as soon as the phone is back online.
+    window.addEventListener('online', function () { location.href = 'https://jibly.io/'; });
+  </script>
+</body>
+</html>

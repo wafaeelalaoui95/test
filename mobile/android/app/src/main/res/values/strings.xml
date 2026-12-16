@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Jibly</string>
+    <string name="title_activity_main">Jibly</string>
+    <string name="package_name">io.jibly.app</string>
+    <string name="custom_url_scheme">io.jibly.app</string>
+</resources>

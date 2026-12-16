@@ -71,7 +71,7 @@ function canPay(d: AdminDispute): boolean {
   return !!d.booking && !d.booking.paidOut && d.booking.paymentStatus === 'captured';
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
+export const CATEGORY_LABELS: Record<string, string> = {
   not_delivered: 'Colis non livré',
   damaged: 'Colis abîmé',
   wrong_item: 'Mauvais objet',
@@ -82,7 +82,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   other: 'Autre problème',
 };
 
-const STATUS_LABELS: Record<string, string> = {
+export const STATUS_LABELS: Record<string, string> = {
   open: 'Ouvert',
   investigating: 'En cours d’examen',
   resolved_for_reporter: 'Tranché pour le signaleur',

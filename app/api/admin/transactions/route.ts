@@ -1,18 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/admin';
-import { DISPUTE_SETTLED_FILTER, isDisputeSettled } from '@/lib/disputes';
+import { DISPUTE_SETTLED_FILTER } from '@/lib/disputes';
+import { nextStep, refundableEuros, statusOf, type StepFacts } from '@/lib/admin-transactions';
+import { GLOBAL_PAYOUTS_ON } from '@/lib/stripe/global-countries';
+import { travelerOwedEuros } from '@/lib/purchase';
 
 /**
- * GET /api/admin/transactions            → every booking, newest first, with a status
+ * GET /api/admin/transactions            → every booking, newest first, with a
+ *                                          status and the operator's next step
  * GET /api/admin/transactions?id=<uuid>  → one booking with everything attached to it
  *
  * The operator asked to see EVERYTHING people typed into a transaction, the
  * photos and where it stands. So the detail deliberately reads `select('*')`
  * from every table the booking touches rather than a column list: a column
  * added next month shows up here without anyone remembering to add it. The
- * client labels the columns it knows and prints the others under their raw
- * name, which is ugly but never silently missing.
+ * client shows the useful ones first and keeps the complete rows under
+ * « Détails techniques », so nothing is ever silently missing.
  *
  * Photos live in private buckets. Every stored-object URL found anywhere in the
  * detail is swapped for a one-hour signed URL, so a photo column nobody listed
@@ -24,28 +28,6 @@ export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SIGN_TTL = 60 * 60;
-
-/** One human status for a booking, in the order that decides what is true. */
-function statusOf(b: any, openDispute: boolean): { code: string; label: string } {
-  const refunded = (b.refunded_amount ?? 0) > 0;
-  if (b.status === 'cancelled') {
-    if (refunded) return { code: 'cancelled_refunded', label: 'Annulée · remboursée' };
-    if (b.payment_status === 'captured') return { code: 'cancelled_owed', label: 'Annulée · à rembourser' };
-    return { code: 'cancelled', label: 'Annulée' };
-  }
-  if (b.payment_status === 'failed') return { code: 'failed', label: 'Paiement échoué' };
-  if (openDispute) return { code: 'dispute', label: 'Litige ouvert' };
-  if (refunded) return { code: 'refunded_partial', label: 'Remboursée en partie' };
-  if (b.transfer_id) return { code: 'paid_out', label: 'Terminée · voyageur payé' };
-  if (b.received_confirmed_at || b.auto_released_at)
-    return { code: 'delivered', label: 'Livrée · virement en attente' };
-  if (b.delivery_proof_uploaded_at) return { code: 'proof', label: 'Preuve envoyée · code non saisi' };
-  if (b.pickup_confirmed_at) return { code: 'in_transit', label: 'En transit' };
-  if (b.status === 'confirmed') return { code: 'confirmed', label: 'Acceptée · en attente de remise' };
-  if (b.payment_status === 'authorized') return { code: 'awaiting_traveler', label: 'En attente du voyageur' };
-  if (b.initiated_by === 'traveler') return { code: 'awaiting_sender', label: 'Proposition · en attente de paiement' };
-  return { code: 'pending', label: 'En attente' };
-}
 
 /** bucket + path from a stored Supabase object URL, or null. */
 function parseStoredUrl(url: string): { bucket: string; path: string } | null {
@@ -72,10 +54,86 @@ function collectUrls(v: any, out: Set<string>) {
   }
 }
 
-async function names(admin: any, ids: string[]) {
-  if (!ids.length) return new Map<string, string | null>();
-  const { data } = await admin.from('profiles').select('id, full_name').in('id', ids);
-  return new Map<string, string | null>((data ?? []).map((p: any) => [p.id, p.full_name]));
+const uniq = (ids: (string | null | undefined)[]) => [...new Set(ids.filter(Boolean))] as string[];
+
+/** `in` lists travel in the URL, so a long one is read in slices. */
+async function readIn(
+  admin: any,
+  table: string,
+  columns: string,
+  column: string,
+  ids: string[],
+  refine: (q: any) => any = (q) => q
+): Promise<any[]> {
+  const slices: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) slices.push(ids.slice(i, i + 100));
+  const out = await Promise.all(
+    slices.map(async (part) => {
+      const { data, error } = await refine(admin.from(table).select(columns).in(column, part));
+      // Thrown, not skipped: with a fact missing, the list would tell the
+      // operator to chase someone who has done nothing wrong.
+      if (error) throw new Error(`${table}: ${error.message}`);
+      return data ?? [];
+    })
+  );
+  return out.flat();
+}
+
+/** Everything nextStep needs to know, for any number of bookings. */
+async function gatherFacts(admin: any, rows: any[]) {
+  // Only money still held needs its trip and its payout looked at.
+  const held = rows.filter((b) => b.payment_status === 'captured' && !b.transfer_id);
+  const [disputes, people, trips, recipients, attempts] = await Promise.all([
+    readIn(admin, 'disputes', 'booking_intent_id', 'booking_intent_id', uniq(rows.map((b) => b.id)), (q) =>
+      q.not('status', 'in', DISPUTE_SETTLED_FILTER)
+    ),
+    readIn(
+      admin,
+      'profiles',
+      'id, full_name, stripe_account_id, stripe_payouts_enabled',
+      'id',
+      uniq(rows.flatMap((b) => [b.sender_id, b.traveler_user_id]))
+    ),
+    readIn(admin, 'traveler_trips', 'id, departure_date, arrival_date', 'id', uniq(held.map((b) => b.traveler_trip_id))),
+    GLOBAL_PAYOUTS_ON
+      ? readIn(admin, 'global_payout_recipients', 'user_id, status', 'user_id', uniq(held.map((b) => b.traveler_user_id)))
+      : [],
+    GLOBAL_PAYOUTS_ON
+      ? readIn(admin, 'global_payouts', 'booking_intent_id, status, created_at', 'booking_intent_id', uniq(held.map((b) => b.id)), (q) =>
+          q.order('created_at', { ascending: true })
+        )
+      : [],
+  ]);
+
+  const disputed = new Set(disputes.map((d) => d.booking_intent_id));
+  const personById = new Map<string, any>(people.map((p) => [p.id, p]));
+  const tripById = new Map<string, any>(trips.map((t) => [t.id, t]));
+  const recipientByUser = new Map<string, string>(recipients.map((r) => [r.user_id, r.status]));
+  // Oldest first, so the latest attempt is the one left in the map.
+  const attemptByBooking = new Map<string, string>(attempts.map((a) => [a.booking_intent_id, a.status]));
+
+  const bankOf = (userId: string): StepFacts['bank'] => {
+    // A bank outside Europe takes precedence, as it does in the payout itself.
+    const recipient = recipientByUser.get(userId);
+    if (recipient === 'active') return 'ready';
+    if (recipient === 'rejected') return 'rejected';
+    if (recipient) return 'checking';
+    const p = personById.get(userId);
+    return p?.stripe_account_id && p.stripe_payouts_enabled ? 'ready' : 'missing';
+  };
+
+  return {
+    nameOf: (id: string | null): string | null => (id ? personById.get(id)?.full_name ?? null : null),
+    factsOf: (b: any): StepFacts => {
+      const t = tripById.get(b.traveler_trip_id);
+      return {
+        openDispute: disputed.has(b.id),
+        bank: bankOf(b.traveler_user_id),
+        globalStatus: attemptByBooking.get(b.id) ?? null,
+        tripDate: t?.arrival_date ?? t?.departure_date ?? null,
+      };
+    },
+  };
 }
 
 /** select('*') where a related table may not exist on every deployment. */
@@ -106,34 +164,31 @@ export async function GET(req: NextRequest) {
       console.error('[admin/transactions] list failed:', error.message);
       return NextResponse.json({ error: 'Query failed' }, { status: 500 });
     }
-    const rows = bookings ?? [];
-    const ids = rows.map((b: any) => b.id);
-    const { data: open } = ids.length
-      ? await admin
-          .from('disputes')
-          .select('booking_intent_id')
-          .in('booking_intent_id', ids)
-          .not('status', 'in', DISPUTE_SETTLED_FILTER)
-      : { data: [] as any[] };
-    const disputed = new Set((open ?? []).map((d: any) => d.booking_intent_id));
-    const nameById = await names(admin, [
-      ...new Set(rows.flatMap((b: any) => [b.sender_id, b.traveler_user_id]).filter(Boolean)),
-    ] as string[]);
-
-    return NextResponse.json({
-      transactions: rows.map((b: any) => ({
-        id: b.id,
-        createdAt: b.created_at,
-        route: `${b.pickup_city ?? '?'} → ${b.destination_city ?? '?'}`,
-        item: b.item_title || b.item_category,
-        euros: b.payment_amount != null ? b.payment_amount / 100 : b.proposed_price ?? null,
-        paid: b.payment_amount != null,
-        senderName: nameById.get(b.sender_id) ?? null,
-        travelerName: nameById.get(b.traveler_user_id) ?? null,
-        hasPhoto: !!b.photo_url || !!b.delivery_proof_url,
-        status: statusOf(b, disputed.has(b.id)),
-      })),
-    });
+    const rows: any[] = bookings ?? [];
+    try {
+      const { factsOf, nameOf } = await gatherFacts(admin, rows);
+      return NextResponse.json({
+        transactions: rows.map((b) => {
+          const facts = factsOf(b);
+          return {
+            id: b.id,
+            createdAt: b.created_at,
+            route: `${b.pickup_city ?? '?'} → ${b.destination_city ?? '?'}`,
+            item: b.item_title || b.item_category,
+            euros: b.payment_amount != null ? b.payment_amount / 100 : b.proposed_price ?? null,
+            paid: b.payment_amount != null,
+            senderName: nameOf(b.sender_id),
+            travelerName: nameOf(b.traveler_user_id),
+            hasPhoto: !!b.photo_url || !!b.delivery_proof_url,
+            status: statusOf(b, facts.openDispute),
+            step: nextStep(b, facts),
+          };
+        }),
+      });
+    } catch (e: any) {
+      console.error('[admin/transactions] facts failed:', e?.message);
+      return NextResponse.json({ error: 'Query failed' }, { status: 500 });
+    }
   }
 
   // -------------------------------------------------------------- detail
@@ -141,6 +196,14 @@ export async function GET(req: NextRequest) {
 
   const { data: booking } = await admin.from('booking_intents').select('*').eq('id', id).maybeSingle();
   if (!booking) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+  let facts: StepFacts;
+  try {
+    facts = (await gatherFacts(admin, [booking])).factsOf(booking);
+  } catch (e: any) {
+    console.error('[admin/transactions] facts failed:', e?.message);
+    return NextResponse.json({ error: 'Query failed' }, { status: 500 });
+  }
 
   const one = async (table: string, rowId: string | null) => {
     if (!rowId) return null;
@@ -183,11 +246,17 @@ export async function GET(req: NextRequest) {
     : { data: [] as any[] };
   if (convIds.length) console.log(`[admin/transactions] booking ${id} chat read by ${userId}`);
 
-  const openDispute = disputes.some((d: any) => !isDisputeSettled(d.status));
-
+  const row: any = booking;
   const detail = {
     booking,
-    status: statusOf(booking, openDispute),
+    status: statusOf(row, facts.openDispute),
+    step: nextStep(row, facts),
+    // Only meaningful while money is held: 'missing' on a paid booking would
+    // only mean nobody looked.
+    bank: row.payment_status === 'captured' && !row.transfer_id ? facts.bank : null,
+    // What the traveller was sent once it has left, what they are due before.
+    travelerEuros: row.transfer_amount != null ? row.transfer_amount / 100 : travelerOwedEuros(row),
+    refundableEuros: refundableEuros(row),
     sender: sender ? { ...sender, email: senderEmail } : null,
     traveler: traveler ? { ...traveler, email: travelerEmail } : null,
     trip,

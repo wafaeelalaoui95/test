@@ -191,6 +191,11 @@ export async function POST() {
     if (payoutErr) console.error('[account/delete] payout details:', payoutErr.message);
   }
 
+  // Phones signed in to the app stop receiving this member's notifications.
+  // The table only exists once push is set up, so a failure is only logged.
+  const { error: pushErr } = await admin.from('push_tokens').delete().eq('user_id', user.id);
+  if (pushErr) console.warn('[account/delete] push tokens:', pushErr.message);
+
   // 5. Free the e-mail + block login. Scramble to a reserved .invalid address
   //    (RFC 6761 — guaranteed never to resolve / collide) and ban the user.
   const { error: authErr } = await admin.auth.admin.updateUserById(user.id, {

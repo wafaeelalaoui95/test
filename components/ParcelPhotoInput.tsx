@@ -5,6 +5,7 @@ import { Camera, Loader2, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import type { Locale } from '@/lib/i18n/translations';
 import { useSignedUrl } from '@/components/ImageLightbox';
+import { pickPhoto } from '@/lib/native';
 
 // =============================================================================
 // ParcelPhotoInput — optional photo of the parcel, shown to the traveller
@@ -210,7 +211,7 @@ export function ParcelPhotoInput({
           )}
           <button
             type="button"
-            onClick={() => input.current?.click()}
+            onClick={() => pickPhoto(locale, pick, () => input.current?.click())}
             className="text-[13px] text-ink-600 underline underline-offset-2"
           >
             {c.change}
@@ -228,7 +229,7 @@ export function ParcelPhotoInput({
         <button
           type="button"
           disabled={busy}
-          onClick={() => input.current?.click()}
+          onClick={() => pickPhoto(locale, pick, () => input.current?.click())}
           className="inline-flex items-center gap-2 rounded-xl border border-dashed border-ink-200 px-4 py-3 text-[14px] text-ink-500 hover:border-ink-300 transition-colors disabled:opacity-50"
         >
           {busy ? (

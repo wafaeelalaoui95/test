@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Camera, CheckCircle2, Loader2, X, AlertCircle } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
+import { pickPhoto } from '@/lib/native';
 import { userMessage } from '@/lib/user-error';
 
 // Downscale + re-encode large photos in the browser before upload. Phone
@@ -74,7 +75,7 @@ export function DeliveryProofModal({
   onSuccess,
   onClose,
 }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [receiverName, setReceiverName] = useState(prefilledReceiverName ?? '');
@@ -229,7 +230,7 @@ export function DeliveryProofModal({
           ) : (
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => pickPhoto(locale, handlePhotoSelected, () => fileInputRef.current?.click())}
               className="w-full h-40 rounded-2xl border-2 border-dashed border-ink-200 hover:border-lavender-300 hover:bg-lavender-50/30 transition-colors flex flex-col items-center justify-center gap-2 text-ink-400 hover:text-lavender-700"
             >
               <Camera className="w-7 h-7" />

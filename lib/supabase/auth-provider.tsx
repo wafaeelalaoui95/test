@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, useCallback, type React
 import type { User } from '@supabase/supabase-js';
 import { getBrowserClient } from './client';
 import type { Profile } from './types';
+import { forgetPushToken } from '@/lib/native';
 
 type AuthContextValue = {
   user: User | null;
@@ -155,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     const supabase = getBrowserClient();
+    await forgetPushToken();
     try {
       await supabase.auth.signOut();
     } catch {

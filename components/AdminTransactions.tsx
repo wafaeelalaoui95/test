@@ -1,18 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, Loader2, Search, Image as ImageIcon, ExternalLink } from 'lucide-react';
+import { ChevronDown, Loader2, Search, Image as ImageIcon, ExternalLink, ArrowRight, Clock, Copy, Check } from 'lucide-react';
+import { CATEGORY_LABELS, STATUS_LABELS } from '@/components/AdminDisputes';
+import type { Status, Step } from '@/lib/admin-transactions';
 
 // =============================================================================
-// AdminTransactions — every booking, with everything people entered into it
+// AdminTransactions — every booking, what it needs, and what is behind it
 // =============================================================================
-// The list gives one status per booking. Opening a row loads the whole record:
-// the booking, the request and the trip behind it, both people, declarations,
-// disputes, reviews, price offers, the chat and every photo. Columns this file
-// has a French label for are shown under that label; any other column is
-// shown under its raw name, so nothing stored is ever left off the screen.
+// Opens on « À traiter »: only bookings a human has to act on, each saying what
+// to do (lib/admin-transactions.ts decides). Opening a row shows what an
+// operator actually uses — the people, the parcel, the money, the photos, the
+// chat. Every stored column is still there, closed, under « Détails techniques »:
+// those with a French label first, the rest under their raw name.
 
-type Status = { code: string; label: string };
 type Row = {
   id: string;
   createdAt: string;
@@ -24,10 +25,15 @@ type Row = {
   travelerName: string | null;
   hasPhoto: boolean;
   status: Status;
+  step: Step;
 };
 type Detail = {
   booking: Record<string, any>;
   status: Status;
+  step: Step;
+  bank: 'ready' | 'checking' | 'rejected' | 'missing' | null;
+  travelerEuros: number;
+  refundableEuros: number;
   sender: Record<string, any> | null;
   traveler: Record<string, any> | null;
   trip: Record<string, any> | null;
@@ -137,31 +143,40 @@ const TONE: Record<string, string> = {
   cancelled_owed: 'bg-blush-50 text-blush-500 border-blush-100',
   failed: 'bg-blush-50 text-blush-500 border-blush-100',
   paid_out: 'bg-mint-50 text-mint-600 border-mint-200',
+  refunded: 'bg-cream-100 text-ink-400 border-ink-100',
   cancelled: 'bg-cream-100 text-ink-400 border-ink-100',
   cancelled_refunded: 'bg-cream-100 text-ink-400 border-ink-100',
 };
 const toneOf = (c: string) => TONE[c] ?? 'bg-lavender-50 text-ink-600 border-lavender-200';
 
-const FILTERS: { id: string; label: string; match: (c: string) => boolean }[] = [
+const OVER = ['paid_out', 'refunded', 'cancelled', 'cancelled_refunded', 'cancelled_owed'];
+const FILTERS: { id: string; label: string; match: (r: Row) => boolean }[] = [
+  { id: 'todo', label: 'À traiter', match: (r) => r.step.kind === 'todo' },
+  { id: 'live', label: 'En cours', match: (r) => !OVER.includes(r.status.code) },
+  { id: 'done', label: 'Terminées', match: (r) => r.status.code === 'paid_out' },
+  { id: 'cancelled', label: 'Annulées', match: (r) => r.status.code.startsWith('cancelled') || r.status.code === 'refunded' },
   { id: 'all', label: 'Toutes', match: () => true },
-  { id: 'live', label: 'En cours', match: (c) => !['paid_out', 'cancelled', 'cancelled_refunded', 'cancelled_owed'].includes(c) },
-  { id: 'attention', label: 'À traiter', match: (c) => ['dispute', 'cancelled_owed', 'failed', 'proof'].includes(c) },
-  { id: 'done', label: 'Terminées', match: (c) => c === 'paid_out' },
-  { id: 'cancelled', label: 'Annulées', match: (c) => c.startsWith('cancelled') },
 ];
 
-const CENTS = new Set(['payment_amount', 'refunded_amount', 'amount_cents']);
+const CENTS = new Set([
+  'payment_amount',
+  'refunded_amount',
+  'amount_cents',
+  'transfer_amount',
+  'platform_fee_amount',
+  'purchase_refund_cents',
+]);
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
-function fmtDateTime(s: string) {
-  return new Date(s).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
-}
+const fmtDateTime = (s: string) => new Date(s).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+const fmtDay = (s: string) => new Date(s).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
+const eur = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 
 export function AdminTransactions() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('todo');
   const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -175,21 +190,21 @@ export function AdminTransactions() {
     };
   }, []);
 
+  const needle = q.trim().toLowerCase();
   const shown = useMemo(() => {
     if (!rows) return [];
-    const f = FILTERS.find((x) => x.id === filter)!;
-    const needle = q.trim().toLowerCase();
-    return rows.filter(
-      (r) =>
-        f.match(r.status.code) &&
-        (!needle ||
-          [r.id, r.route, r.item, r.senderName, r.travelerName, r.status.label]
-            .filter(Boolean)
-            .join(' ')
-            .toLowerCase()
-            .includes(needle))
-    );
-  }, [rows, q, filter]);
+    // Someone typing a name wants that person, not "that person if they happen
+    // to be in the current tab": a search always looks everywhere.
+    if (needle)
+      return rows.filter((r) =>
+        [r.id, r.route, r.item, r.senderName, r.travelerName, r.status.label, r.step.text]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(needle)
+      );
+    return rows.filter(FILTERS.find((x) => x.id === filter)!.match);
+  }, [rows, needle, filter]);
 
   if (error) return <p className="text-[14px] text-blush-500">{error}</p>;
   if (!rows)
@@ -201,79 +216,116 @@ export function AdminTransactions() {
 
   return (
     <div>
-      <h3 className="text-[15px] font-semibold text-ink-600 mb-1">Transactions ({rows.length})</h3>
-      <p className="text-[13px] text-ink-400 leading-relaxed mb-4">
-        Toutes les réservations, de la plus récente à la plus ancienne. Cliquez sur une ligne pour voir tout ce que
-        l’expéditeur et le voyageur ont saisi, les photos, les déclarations, les litiges et le chat.
-      </p>
-
-      <div className="flex flex-col sm:flex-row gap-3 mb-4">
+      <div className="flex flex-col lg:flex-row gap-3 mb-4">
+        <div className="flex gap-1.5 flex-wrap">
+          {FILTERS.map((f) => {
+            const on = !needle && filter === f.id;
+            return (
+              <button
+                key={f.id}
+                onClick={() => {
+                  setFilter(f.id);
+                  setQ('');
+                }}
+                aria-pressed={on}
+                className={`px-3.5 py-2 rounded-full text-[13px] font-medium border ${
+                  on ? 'bg-ink-600 text-white border-ink-600' : 'border-ink-100 text-ink-500 hover:bg-cream-100'
+                }`}
+              >
+                {f.label} <span className={on ? 'text-white/60' : 'text-ink-300'}>{rows.filter(f.match).length}</span>
+              </button>
+            );
+          })}
+        </div>
         <label className="relative flex-1">
           <Search className="w-4 h-4 text-ink-300 absolute start-3.5 top-1/2 -translate-y-1/2" />
           <input
             id="admin-tx-search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Nom, ville, objet, identifiant…"
+            placeholder="Chercher partout : nom, ville, objet…"
             className="w-full ps-10 pe-4 py-2.5 rounded-full border border-ink-100 bg-white text-[14px] text-ink-600 outline-none focus:border-ink-300"
           />
         </label>
-        <div className="flex gap-1.5 flex-wrap">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setFilter(f.id)}
-              className={`px-3.5 py-2 rounded-full text-[13px] font-medium border ${
-                filter === f.id ? 'bg-ink-600 text-white border-ink-600' : 'border-ink-100 text-ink-500 hover:bg-cream-100'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
       </div>
 
-      {!shown.length && <p className="text-[13px] text-ink-300">Aucune transaction ne correspond.</p>}
+      {!shown.length && (
+        <p className="text-[14px] text-ink-400 py-6">
+          {needle
+            ? 'Aucune transaction ne correspond.'
+            : filter === 'todo'
+            ? 'Rien à traiter. Tout avance sans vous.'
+            : 'Aucune transaction ici.'}
+        </p>
+      )}
 
-      <ul className="bg-white rounded-2xl border border-ink-50 divide-y divide-ink-50 overflow-hidden">
-        {shown.map((r) => {
-          const open = openId === r.id;
-          return (
-            <li key={r.id}>
-              <button
-                onClick={() => setOpenId(open ? null : r.id)}
-                className="w-full text-start px-5 py-4 hover:bg-cream-50 flex items-center gap-4"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="text-[14px] font-semibold text-ink-600 truncate flex items-center gap-1.5">
-                    {r.item ?? '(sans objet)'} · {r.route}
-                    {r.hasPhoto && <ImageIcon className="w-3.5 h-3.5 text-ink-300 flex-shrink-0" />}
-                  </div>
-                  <div className="text-[13px] text-ink-400 truncate">
-                    {r.senderName ?? '?'} → {r.travelerName ?? '?'} · {fmtDateTime(r.createdAt)}
-                  </div>
-                </div>
-                <div className="hidden sm:block text-[13px] text-ink-500 w-24 text-end flex-shrink-0 tabular-nums">
-                  {r.euros != null ? `${r.euros.toFixed(2)} €` : '—'}
-                  {!r.paid && r.euros != null && <div className="text-[11px] text-ink-300">non payé</div>}
-                </div>
-                <span
-                  className={`text-[12px] font-medium px-2.5 py-1 rounded-full border flex-shrink-0 ${toneOf(r.status.code)}`}
+      {shown.length > 0 && (
+        <ul className="bg-white rounded-2xl border border-ink-50 divide-y divide-ink-50 overflow-hidden">
+          {shown.map((r) => {
+            const open = openId === r.id;
+            return (
+              <li key={r.id}>
+                <button
+                  onClick={() => setOpenId(open ? null : r.id)}
+                  aria-expanded={open}
+                  className="w-full text-start px-5 py-4 hover:bg-cream-50 flex items-center gap-4"
                 >
-                  {r.status.label}
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 text-ink-300 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
-                />
-              </button>
-              {open && <TransactionDetail id={r.id} />}
-            </li>
-          );
-        })}
-      </ul>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[14px] font-semibold text-ink-600 flex items-center gap-1.5">
+                      <span className="sm:truncate">
+                        {r.item ?? '(sans objet)'} · {r.route}
+                      </span>
+                      {r.hasPhoto && <ImageIcon className="w-3.5 h-3.5 text-ink-300 flex-shrink-0" />}
+                    </div>
+                    <div className="text-[13px] text-ink-400 sm:truncate">
+                      {r.senderName ?? '?'} → {r.travelerName ?? '?'} · {fmtDay(r.createdAt)}
+                    </div>
+                    <StepLine step={r.step} />
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 items-end flex-shrink-0">
+                    <div className="text-[13px] text-ink-500 text-end tabular-nums">
+                      {r.euros != null ? eur(r.euros) : '—'}
+                      {!r.paid && r.euros != null && <div className="text-[11px] text-ink-300">non payé</div>}
+                    </div>
+                    <span
+                      className={`text-[12px] font-medium px-2.5 py-1 rounded-full border max-w-[9rem] sm:max-w-none text-center ${toneOf(r.status.code)}`}
+                    >
+                      {r.status.label}
+                    </span>
+                  </div>
+                  <ChevronDown
+                    className={`w-4 h-4 text-ink-300 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {open && <TransactionDetail id={r.id} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
+
+function StepLine({ step }: { step: Step }) {
+  if (step.kind === 'none') return null;
+  return step.kind === 'todo' ? (
+    <div className="mt-1 text-[13px] font-semibold text-blush-500 flex items-start gap-1.5">
+      <ArrowRight className="w-3.5 h-3.5 mt-[3px] flex-shrink-0" /> {step.text}
+    </div>
+  ) : (
+    <div className="mt-1 text-[13px] text-ink-400 flex items-start gap-1.5">
+      <Clock className="w-3.5 h-3.5 mt-[3px] flex-shrink-0" /> {step.text}
+    </div>
+  );
+}
+
+const BANK: Record<NonNullable<Detail['bank']>, string> = {
+  ready: 'Banque prête',
+  checking: 'Banque en cours de vérification',
+  rejected: 'Banque refusée',
+  missing: 'Coordonnées bancaires manquantes',
+};
 
 function TransactionDetail({ id }: { id: string }) {
   const [d, setD] = useState<Detail | null>(null);
@@ -299,6 +351,7 @@ function TransactionDetail({ id }: { id: string }) {
     );
 
   const b = d.booking;
+  const req = d.request ?? {};
   const nameOf = (uid: string | null | undefined) =>
     uid && uid === d.sender?.id
       ? `${d.sender?.full_name ?? 'Expéditeur'} (expéditeur)`
@@ -306,107 +359,142 @@ function TransactionDetail({ id }: { id: string }) {
       ? `${d.traveler?.full_name ?? 'Voyageur'} (voyageur)`
       : uid ?? '—';
 
-  // Every photo found anywhere in the record, labelled by where it came from.
+  // Photos of the parcel, wherever they were saved. The same file is often on
+  // the request, the booking and the declaration: shown once. Profile pictures
+  // are left out — they say nothing about the parcel.
   const photos: { label: string; src: string }[] = [];
+  const seen = new Set<string>();
   const walk = (v: any, where: string, key = '') => {
-    if (typeof v === 'string' && d.signed[v]) photos.push({ label: `${where} · ${LABELS[key] ?? key}`, src: d.signed[v] });
-    else if (Array.isArray(v)) v.forEach((x) => walk(x, where, key));
+    if (typeof v === 'string' && d.signed[v]) {
+      if (!seen.has(v)) photos.push({ label: PHOTO_LABELS[key] ?? where, src: d.signed[v] });
+      seen.add(v);
+    } else if (Array.isArray(v)) v.forEach((x) => walk(x, where, key));
     else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, where, k));
   };
   walk(b, 'Réservation');
   walk(d.request, 'Demande');
-  walk(d.trip, 'Trajet');
-  walk(d.disputes, 'Litige');
+  walk(d.disputes, 'Signalement');
   walk(d.attestations, 'Déclaration');
-  walk(d.sender, 'Expéditeur');
-  walk(d.traveler, 'Voyageur');
 
-  const timeline: [string, string | null | undefined][] = [
-    ['Réservation créée', b.created_at],
-    ['Contre-offre / prix modifié', b.price_updated_at],
-    ['Remise du colis', b.pickup_confirmed_at],
-    ['Preuve de livraison envoyée', b.delivery_proof_uploaded_at],
-    ['Livraison confirmée (code)', b.received_confirmed_at],
-    ['Libération automatique', b.auto_released_at],
-    ['Annulation', b.cancelled_at],
-  ];
+  const timeline = (
+    [
+      ['Réservée', b.created_at],
+      ['Remise au voyageur', b.pickup_confirmed_at],
+      ['Preuve de livraison', b.delivery_proof_uploaded_at],
+      ['Code de livraison saisi', b.received_confirmed_at],
+      ['Clôture sans code', b.auto_released_at],
+      ['Voyageur payé', b.transferred_at],
+      ['Annulée', b.cancelled_at],
+      ['Remboursée', b.refunded_at],
+    ] as [string, string | null | undefined][]
+  ).filter(([, v]) => v);
+
+  const weight = b.weight_kg ?? req.weight_kg;
+  const value = b.declared_value_eur ?? req.declared_value_eur;
+  const tripDay = d.trip?.departure_date;
 
   return (
-    <div className="px-5 pb-6 flex flex-col gap-5 text-[13px]">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={`text-[13px] font-semibold px-3 py-1 rounded-full border ${toneOf(d.status.code)}`}>
-          {d.status.label}
-        </span>
-        <span className="text-ink-400">
-          Paiement : {b.payment_status ?? '—'}
-          {b.payment_amount != null && ` · ${(b.payment_amount / 100).toFixed(2)} €`}
-          {(b.refunded_amount ?? 0) > 0 && ` · remboursé ${(b.refunded_amount / 100).toFixed(2)} €`}
-        </span>
+    <div className="px-5 pb-6 flex flex-col gap-4 text-[13px]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <CopyId id={b.id} />
         {b.payment_intent_id && (
           <a
             href={`https://dashboard.stripe.com/payments/${b.payment_intent_id}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 underline text-ink-600"
+            className="inline-flex items-center gap-1 underline text-ink-500"
           >
             Ouvrir dans Stripe <ExternalLink className="w-3 h-3" />
           </a>
+        )}
+        {d.status.code === 'dispute' && <span className="text-ink-400">À trancher dans « Signalements ».</span>}
+        {d.status.code === 'cancelled_owed' && (
+          <span className="text-ink-400">À rembourser dans « Rembourser », avec cet identifiant.</span>
         )}
       </div>
 
       <ol className="flex flex-wrap gap-x-6 gap-y-2">
         {timeline.map(([k, v]) => (
-          <li key={k} className={v ? 'text-ink-600' : 'text-ink-200'}>
-            <div className="text-[11px] uppercase tracking-wide">{k}</div>
-            <div className="font-medium tabular-nums">{v ? fmtDateTime(v) : '—'}</div>
+          <li key={k}>
+            <div className="text-[12px] text-ink-300">{k}</div>
+            <div className="font-medium text-ink-600 tabular-nums">{fmtDateTime(v!)}</div>
           </li>
         ))}
       </ol>
 
-      <Block title={`Photos (${photos.length})`} open>
-        {photos.length ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {photos.map((p) => (
-              <a key={p.src} href={p.src} target="_blank" rel="noreferrer" className="block">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.src} alt={p.label} className="w-full aspect-square object-cover rounded-xl border border-ink-50" />
-                <div className="text-[12px] text-ink-400 mt-1">{p.label}</div>
-              </a>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <PersonCard role="Expéditeur" p={d.sender} />
+        <PersonCard role="Voyageur" p={d.traveler} extra={d.bank ? BANK[d.bank] : null} alert={d.bank === 'missing' || d.bank === 'rejected'} />
+
+        <Card title="Colis">
+          <Facts
+            rows={[
+              ['Objet', b.item_title ?? b.item_category],
+              ['Catégorie', b.item_title ? b.item_category : null],
+              ['Description', b.item_description ?? req.item_description],
+              ['Poids', weight != null ? `${weight} kg` : null],
+              ['Valeur déclarée', value != null ? eur(Number(value)) : null],
+              ['Départ du voyageur', tripDay ? fmtDay(tripDay) : null],
+              ['Date souhaitée', req.desired_delivery_date ? fmtDay(req.desired_delivery_date) : null],
+              ['Destinataire', req.recipient_name],
+              ['Message du voyageur', b.traveler_message],
+              ['Code de remise', b.pickup_code],
+              ['Code de livraison', b.delivery_code],
+              ['Reçu par', b.delivery_proof_receiver_name],
+              ['Note de livraison', b.delivery_proof_notes],
+              ['Raison de l’annulation', [b.cancellation_reason, b.cancellation_note].filter(Boolean).join(' — ')],
+            ]}
+          />
+        </Card>
+
+        <Card title="Argent">
+          <Facts
+            rows={[
+              [b.payment_status === 'authorized' ? 'Bloqué sur la carte' : 'Payé par l’expéditeur', b.payment_amount != null ? eur(b.payment_amount / 100) : 'Rien pour l’instant'],
+              ['Statut du paiement', PAYMENT[b.payment_status] ?? b.payment_status],
+              [b.transfer_id ? 'Versé au voyageur' : 'À verser au voyageur', b.transfer_id || (b.payment_status === 'captured' && b.status !== 'cancelled') ? eur(d.travelerEuros) : null],
+              ['Commission Jibly', b.platform_fee_amount != null ? eur(b.platform_fee_amount / 100) : null],
+              ['Déjà remboursé', b.refunded_amount > 0 ? eur(b.refunded_amount / 100) : null],
+              ['Encore remboursable', b.payment_status === 'captured' ? eur(d.refundableEuros) : null],
+              ['Budget achat', b.purchase_budget_eur > 0 ? eur(Number(b.purchase_budget_eur)) : null],
+              ['Prix d’achat déclaré', b.purchase_paid_eur != null ? eur(Number(b.purchase_paid_eur)) : null],
+            ]}
+          />
+        </Card>
+      </div>
+
+      {d.disputes.length > 0 && (
+        <Card title={d.disputes.length > 1 ? 'Signalements' : 'Signalement'}>
+          <div className="flex flex-col gap-3">
+            {d.disputes.map((x) => (
+              <div key={x.id}>
+                <div className="font-semibold text-ink-600">
+                  {CATEGORY_LABELS[x.category] ?? x.category}
+                  <span className="font-normal text-ink-400">
+                    {' '}· par {nameOf(x.reporter_id)} · {STATUS_LABELS[x.status] ?? x.status}
+                  </span>
+                </div>
+                {x.description && <p className="text-ink-500 whitespace-pre-wrap break-words mt-0.5">{x.description}</p>}
+                {x.admin_notes && <p className="text-ink-400 mt-0.5">Votre note : {x.admin_notes}</p>}
+              </div>
             ))}
           </div>
-        ) : (
-          <p className="text-ink-300">Aucune photo pour cette transaction.</p>
-        )}
-      </Block>
+        </Card>
+      )}
 
-      <Block title="Réservation" open>
-        <Fields obj={b} signed={d.signed} nameOf={nameOf} />
-      </Block>
+      {photos.length > 0 && (
+        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+          {photos.map((p) => (
+            <a key={p.src} href={p.src} target="_blank" rel="noreferrer" className="block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.src} alt={p.label} className="w-full aspect-square object-cover rounded-xl border border-ink-50" />
+              <div className="text-[12px] text-ink-400 mt-1">{p.label}</div>
+            </a>
+          ))}
+        </div>
+      )}
 
-      <div className="grid lg:grid-cols-2 gap-5">
-        <Block title={`Expéditeur · ${d.sender?.full_name ?? '—'}`} open>
-          {d.sender ? <Fields obj={d.sender} signed={d.signed} nameOf={nameOf} /> : <Empty />}
-        </Block>
-        <Block title={`Voyageur · ${d.traveler?.full_name ?? '—'}`} open>
-          {d.traveler ? <Fields obj={d.traveler} signed={d.signed} nameOf={nameOf} /> : <Empty />}
-        </Block>
-      </div>
-
-      <div className="grid lg:grid-cols-2 gap-5">
-        <Block title="Demande d’envoi publiée">
-          {d.request ? <Fields obj={d.request} signed={d.signed} nameOf={nameOf} /> : <Empty text="Réservation directe, sans demande publiée." />}
-        </Block>
-        <Block title="Trajet du voyageur">
-          {d.trip ? <Fields obj={d.trip} signed={d.signed} nameOf={nameOf} /> : <Empty />}
-        </Block>
-      </div>
-
-      <List title="Déclarations signées" rows={d.attestations} signed={d.signed} nameOf={nameOf} />
-      <List title="Litiges et signalements" rows={d.disputes} signed={d.signed} nameOf={nameOf} open={d.disputes.length > 0} />
-      <List title="Offres de prix" rows={d.offers} signed={d.signed} nameOf={nameOf} />
-      <List title="Avis" rows={d.reviews} signed={d.signed} nameOf={nameOf} />
-
-      <Block title={`Chat (${d.messages.length} messages)`}>
+      <Block title={`Chat (${d.messages.length})`}>
         {d.messages.length ? (
           <ul className="flex flex-col gap-2">
             {d.messages.map((m) => (
@@ -422,7 +510,125 @@ function TransactionDetail({ id }: { id: string }) {
           <Empty text="Aucun message." />
         )}
       </Block>
+
+      {d.reviews.length > 0 && (
+        <Block title={`Avis (${d.reviews.length})`}>
+          <ul className="flex flex-col gap-2">
+            {d.reviews.map((r) => (
+              <li key={r.id} className="text-ink-600">
+                <span className="font-semibold">{r.rating}/5</span> par {nameOf(r.reviewer_id)}
+                {r.comment && <p className="text-ink-500">{r.comment}</p>}
+              </li>
+            ))}
+          </ul>
+        </Block>
+      )}
+
+      <Block title="Détails techniques">
+        <div className="flex flex-col gap-3">
+          <List title="Réservation" rows={[b]} signed={d.signed} nameOf={nameOf} />
+          <List title="Demande d’envoi" rows={d.request ? [d.request] : []} signed={d.signed} nameOf={nameOf} />
+          <List title="Trajet" rows={d.trip ? [d.trip] : []} signed={d.signed} nameOf={nameOf} />
+          <List title="Expéditeur" rows={d.sender ? [d.sender] : []} signed={d.signed} nameOf={nameOf} />
+          <List title="Voyageur" rows={d.traveler ? [d.traveler] : []} signed={d.signed} nameOf={nameOf} />
+          <List title="Déclarations signées" rows={d.attestations} signed={d.signed} nameOf={nameOf} />
+          <List title="Signalements" rows={d.disputes} signed={d.signed} nameOf={nameOf} />
+          <List title="Offres de prix" rows={d.offers} signed={d.signed} nameOf={nameOf} />
+        </div>
+      </Block>
     </div>
+  );
+}
+
+const PHOTO_LABELS: Record<string, string> = {
+  photo_url: 'Colis',
+  item_photo_url: 'Colis',
+  delivery_proof_url: 'Preuve de livraison',
+  purchase_receipt_url: 'Reçu d’achat',
+  prescription_url: 'Ordonnance',
+  photos_urls: 'Signalement',
+};
+
+const PAYMENT: Record<string, string> = {
+  unpaid: 'Non payé',
+  authorized: 'Autorisé, pas encore débité',
+  captured: 'Débité',
+  refunded: 'Remboursé en totalité',
+  canceled: 'Autorisation annulée',
+  failed: 'Échoué',
+};
+
+function CopyId({ id }: { id: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        navigator.clipboard?.writeText(id).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 2000);
+        })
+      }
+      className="inline-flex items-center gap-1 underline text-ink-500"
+    >
+      {done ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+      {done ? 'Identifiant copié' : 'Copier l’identifiant'}
+    </button>
+  );
+}
+
+function PersonCard({
+  role,
+  p,
+  extra,
+  alert,
+}: {
+  role: string;
+  p: Record<string, any> | null;
+  extra?: string | null;
+  alert?: boolean;
+}) {
+  if (!p) return <Card title={role}><Empty text="Compte introuvable." /></Card>;
+  const verified = p.verification_level === 'id_verified' || p.verification_level === 'trusted';
+  return (
+    <Card title={role}>
+      <div className="font-semibold text-ink-600 text-[14px]">{p.full_name ?? '(sans nom)'}</div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+        {p.email && <a href={`mailto:${p.email}`} className="underline text-ink-600 break-all">{p.email}</a>}
+        {p.phone && <a href={`tel:${p.phone}`} className="underline text-ink-600">{p.phone}</a>}
+        <a href={`/u/${p.id}`} target="_blank" rel="noreferrer" className="underline text-ink-400">Profil</a>
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-ink-400">
+        {(p.city || p.country) && <span>{[p.city, p.country].filter(Boolean).join(', ')}</span>}
+        <span>{verified ? 'Identité vérifiée' : 'Identité non vérifiée'}</span>
+        {extra && <span className={alert ? 'text-blush-500 font-semibold' : ''}>{extra}</span>}
+      </div>
+    </Card>
+  );
+}
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-ink-50 bg-white px-4 py-3.5 min-w-0">
+      <h4 className="text-[12px] font-semibold text-ink-300 mb-1.5">{title}</h4>
+      {children}
+    </section>
+  );
+}
+
+/** Label / value lines; a line with nothing in it is not shown at all. */
+function Facts({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="flex flex-col gap-1.5">
+      {rows
+        .filter(([, v]) => v !== null && v !== undefined && v !== '')
+        .map(([k, v]) => (
+          <div key={k} className="flex gap-3">
+            <dt className="text-ink-400 w-40 flex-shrink-0">{k}</dt>
+            <dd className="text-ink-600 font-medium min-w-0 break-words whitespace-pre-wrap">{v}</dd>
+          </div>
+        ))}
+    </dl>
   );
 }
 

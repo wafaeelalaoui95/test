@@ -1,0 +1,22 @@
+{
+  "appId": "io.jibly.app",
+  "appName": "Jibly",
+  "webDir": "www",
+  "backgroundColor": "#FBF8F2",
+  "appendUserAgent": "JiblyApp",
+  "server": {
+    "url": "https://jibly.io",
+    "errorPath": "offline.html",
+    "allowNavigation": ["jibly.io", "verify.stripe.com", "connect.stripe.com"]
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#5F45CA",
+      "showSpinner": false
+    },
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

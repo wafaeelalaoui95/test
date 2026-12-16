@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 import { formatName } from '@/lib/utils';
+import { sendPush } from '@/lib/push/send';
 
 /**
  * POST /api/messages/send
@@ -93,6 +94,13 @@ export async function POST(req: NextRequest) {
   //    determines which cooldown field we read & bump.
   const isFromSender = user.id === conv.sender_id;
   const recipientId = isFromSender ? conv.traveler_id : conv.sender_id;
+  const pushed = pushMessage({
+    recipientId,
+    senderId: user.id,
+    bookingIntentId: conv.booking_intent_id,
+    body: body.trim(),
+  });
+
   const lastEmailField = isFromSender
     ? 'last_email_to_traveler_at'
     : 'last_email_to_sender_at';
@@ -127,7 +135,34 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Awaited for the same reason as the email: Vercel freezes after the answer.
+  await pushed;
+
   return NextResponse.json({ message: inserted });
+}
+
+/** Every message, with no cooldown: a chat app that stays silent looks broken. */
+async function pushMessage(params: {
+  recipientId: string;
+  senderId: string;
+  bookingIntentId: string;
+  body: string;
+}): Promise<void> {
+  try {
+    const { data } = await getServerClient()
+      .from('profiles')
+      .select('full_name')
+      .eq('id', params.senderId)
+      .maybeSingle();
+    const name = data?.full_name ? formatName(data.full_name).split(' ')[0] : '';
+    await sendPush(params.recipientId, {
+      title: `${name || 'Quelqu’un'} vous a écrit`,
+      body: params.body,
+      link: `/me?chat=${params.bookingIntentId}`,
+    });
+  } catch (e) {
+    console.warn('[messages/send] push failed:', e);
+  }
 }
 
 /**

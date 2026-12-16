@@ -1,0 +1,7 @@
+node_modules/
+# Signing material never goes in git.
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
