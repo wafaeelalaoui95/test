@@ -5,10 +5,13 @@ import { Instagram } from 'lucide-react';
 import { Logo } from '@/components/illustrations/Logo';
 import { useI18n } from '@/lib/i18n/context';
 import { ROUTE_PAGES } from '@/lib/route-pages';
-import { GUIDES } from '@/lib/guides';
+import { GUIDES, guideLabel } from '@/lib/guides';
+import { frOrEn } from '@/lib/i18n/translations';
 
 export function Footer() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const en = frOrEn(locale) === 'en';
+  const guides = GUIDES.filter((g) => g.featured).map((g) => (en && g.alt ? g.alt : g.path));
   return (
     <footer className="border-t border-ink-50 mt-0 bg-cream-50">
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12 py-16 lg:py-20">
@@ -30,18 +33,21 @@ export function Footer() {
               <li><Link href="/" className="hover:text-ink-600 transition-colors">{t.nav_discover}</Link></li>
               <li><Link href="/me" className="hover:text-ink-600 transition-colors">{t.nav_my_space}</Link></li>
             </ul>
-            {/* Popular routes — the only links to the route landing pages. */}
+            {/* Popular routes: the only links to the route landing pages, which
+                exist in French only, so other languages do not see them. */}
+            {!en && (
+              <ul className="mt-6 space-y-3 text-[14px] text-ink-400">
+                {ROUTE_PAGES.map((r) => (
+                  <li key={r.path}><Link href={r.path} className="hover:text-ink-600 transition-colors">{t.footer_route_prefix} {r.label}</Link></li>
+                ))}
+              </ul>
+            )}
+            {/* Shipping guides: French, or English for every other language. */}
             <ul className="mt-6 space-y-3 text-[14px] text-ink-400">
-              {ROUTE_PAGES.map((r) => (
-                <li key={r.path}><Link href={r.path} className="hover:text-ink-600 transition-colors">{t.footer_route_prefix} {r.label}</Link></li>
+              {guides.map((path) => (
+                <li key={path}><Link href={path} className="hover:text-ink-600 transition-colors">{guideLabel(path)}</Link></li>
               ))}
-            </ul>
-            {/* Shipping guides (French for now). */}
-            <ul className="mt-6 space-y-3 text-[14px] text-ink-400">
-              {GUIDES.filter((g) => g.featured).map((g) => (
-                <li key={g.path}><Link href={g.path} className="hover:text-ink-600 transition-colors">{g.label}</Link></li>
-              ))}
-              <li><Link href="/guides" className="hover:text-ink-600 transition-colors">{t.footer_all_guides}</Link></li>
+              <li><Link href={en ? '/en/guides' : '/guides'} className="hover:text-ink-600 transition-colors">{t.footer_all_guides}</Link></li>
             </ul>
           </div>
 
