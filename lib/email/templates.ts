@@ -1034,10 +1034,10 @@ export function deliveryAutoClosedEmail(input: {
 // captured, the flight goes without the parcel, and the first person to learn
 // of it is the recipient who is handed nothing.
 //
-// So it lists the parcels by name rather than counting them, and it carries
-// each handover code. The traveller SHOWS that code and the sender types it
-// in — the person receiving the parcel holds the code, so they cannot later
-// deny having received it. Same rule at the other end, reversed.
+// So it lists the parcels by name rather than counting them, and it does NOT
+// repeat the handover code: the traveller already has it from the confirmation
+// email and has usually used it by now. The step still ahead is the delivery,
+// so that is the code this explains.
 export function tripDepartureReminderEmail(input: {
   travelerFirstName: string | null;
   departureCity: string;
@@ -1049,7 +1049,6 @@ export function tripDepartureReminderEmail(input: {
     itemLabel: string;
     senderName: string | null;
     pickupCity: string;
-    pickupCode: string | null;
     /** Already handed over: the reminder is to pack it, not to collect it. */
     collected?: boolean;
   }>;
@@ -1069,6 +1068,10 @@ export function tripDepartureReminderEmail(input: {
         ? 'Quelqu’un compte sur vous pour récupérer ce colis avant votre départ, et l’emporter avec vous.'
         : 'Plusieurs personnes comptent sur vous pour récupérer ces colis avant votre départ, et les emporter avec vous.'
       : 'Récupérez les colis qui ne sont pas encore chez vous, puis mettez-les tous dans vos bagages.';
+  const codeGiver = (n === 1 && input.parcels[0].senderName) || 'l’expéditeur';
+  const deliveryNote = `Quand vous remettrez ${
+    n === 1 ? 'le colis' : 'chaque colis'
+  } à l’arrivée, entrez dans l’application le code que ${codeGiver} ou son proche vous donnera. Votre paiement vous est versé une fois la livraison confirmée.`;
 
   const rows = input.parcels
     .map(
@@ -1086,14 +1089,6 @@ export function tripDepartureReminderEmail(input: {
                     p.collected ? 'déjà en votre possession : à mettre dans vos bagages' : `à récupérer à ${escapeHtml(p.pickupCity)}`
                   }
                 </p>
-                ${
-                  p.pickupCode && !p.collected
-                    ? `<p style="margin:10px 0 0;font-size:13px;color:${BRAND.inkSoft};">
-                         Votre code de remise :
-                         <strong style="font-size:16px;color:${BRAND.ink};letter-spacing:0.15em;font-family:'SF Mono',Monaco,Consolas,monospace;">${escapeHtml(p.pickupCode)}</strong>
-                       </p>`
-                    : ''
-                }
               </td>
             </tr>
           </table>
@@ -1119,7 +1114,7 @@ export function tripDepartureReminderEmail(input: {
     </table>
 
     <p style="margin:0 0 24px;font-size:14px;color:${BRAND.inkSoft};line-height:1.6;">
-      ${allInHand ? '' : 'Lors de la remise, montrez votre code et l’expéditeur le saisit : c’est ce qui enregistre la récupération du colis. '}Votre paiement vous est versé une fois la livraison confirmée à l’arrivée.
+      ${escapeHtml(deliveryNote)}
     </p>
 
     <a href="${url}" style="display:inline-block;background:${BRAND.ink};color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:999px;font-size:15px;font-weight:600;">Voir mon trajet</a>
@@ -1141,7 +1136,7 @@ export function tripDepartureReminderEmail(input: {
         `- ${p.itemLabel} — de la part de ${p.senderName || 'l’expéditeur'}, ${
           p.collected
             ? 'déjà en votre possession : à mettre dans vos bagages'
-            : `à récupérer à ${p.pickupCity}${p.pickupCode ? ` — votre code de remise : ${p.pickupCode}` : ''}`
+            : `à récupérer à ${p.pickupCity}`
         }`
     )
     .join('\n');
@@ -1159,7 +1154,7 @@ export function tripDepartureReminderEmail(input: {
     ),
     text: `${hello}\n\nVous partez le ${input.departureDate} sur le trajet ${route}${
       input.flightNumber ? ` (vol ${input.flightNumber})` : ''
-    }. ${intro}\n\n${allInHand ? 'COLIS À EMPORTER' : 'COLIS À RÉCUPÉRER ET EMPORTER'} :\n${parcelText}\n\n${allInHand ? '' : 'Lors de la remise, montrez votre code et l’expéditeur le saisit : c’est ce qui enregistre la récupération du colis. '}Votre paiement vous est versé une fois la livraison confirmée à l’arrivée.\n\nVoir mon trajet : ${url}\n\n${
+    }. ${intro}\n\n${allInHand ? 'COLIS À EMPORTER' : 'COLIS À RÉCUPÉRER ET EMPORTER'} :\n${parcelText}\n\n${deliveryNote}\n\nVoir mon trajet : ${url}\n\n${
       allInHand
         ? `Un imprévu ? Prévenez ${n === 1 ? 'l’expéditeur' : 'les expéditeurs'} dès ce soir depuis votre espace.`
         : `Vos plans ont changé ? Annulez le trajet depuis votre espace dès ce soir plutôt que demain : ${n === 1 ? 'l’expéditeur est remboursé' : 'les expéditeurs sont remboursés'} immédiatement et nous ${n === 1 ? 'l’aidons' : 'les aidons'} à trouver quelqu’un d’autre.`

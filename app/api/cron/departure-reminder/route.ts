@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
   const { data: parcels } = await admin
     .from('booking_intents')
     .select(
-      'id, traveler_trip_id, sender_id, item_title, item_category, pickup_city, pickup_code, pickup_confirmed_at'
+      'id, traveler_trip_id, sender_id, item_title, item_category, pickup_city, pickup_confirmed_at'
     )
     .in('traveler_trip_id', trips.map((t) => t.id))
     .eq('status', 'confirmed')
@@ -166,7 +166,6 @@ export async function GET(req: NextRequest) {
             ? formatName(senderName.get(p.sender_id) as string).split(' ')[0]
             : null,
           pickupCity: p.pickup_city,
-          pickupCode: p.pickup_code,
           collected: !!p.pickup_confirmed_at,
         })),
       });
