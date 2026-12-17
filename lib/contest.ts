@@ -13,6 +13,7 @@ export const CONTEST = {
   startLabel: '16 décembre 2026',
   endLabel: '7 février 2027',
   drawLabel: '12 février 2027',
+  drawDate: '2027-02-12',
   // The trip must still be ahead when published. No latest date, any route.
   firstDeparture: '2026-12-16',
   // Value in euros of the voucher, from the airline the winner chooses.

@@ -6,28 +6,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Loader2, Plane } from 'lucide-react';
+import { cityDisplayName } from '@/lib/countries';
 import { useI18n } from '@/lib/i18n/context';
+import { contestCopy, contestDate, contestPrize } from '@/lib/i18n/contest-copy';
 import { useAuth } from '@/lib/supabase/auth-provider';
 import { CONTEST, contestPhase, type ContestPhase, type ContestStatus } from '@/lib/contest';
-
-const GENERIC_ERROR = 'Un problème est survenu. Réessaie dans un instant.';
-
-const ERRORS: Record<string, string> = {
-  unauthorized: 'Ta session a expiré. Reconnecte-toi pour participer.',
-};
 
 const action =
   'inline-flex w-full sm:w-auto items-center justify-center gap-2.5 h-14 px-8 rounded-full bg-cream-50 text-ink-600 text-[17px] font-bold transition-colors hover:bg-lavender-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-300 focus-visible:ring-offset-2 focus-visible:ring-offset-lavender-600';
 
 const textLink = 'font-semibold text-cream-50 underline underline-offset-4';
-
-function frenchDate(iso: string) {
-  return new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
 
 /** Records the entry if there is a trip for it, and says where things stand. */
 async function callContest(): Promise<ContestStatus> {
@@ -38,17 +26,19 @@ async function callContest(): Promise<ContestStatus> {
 }
 
 export function ContestHero({ phase }: { phase: ContestPhase }) {
+  const { locale } = useI18n();
+  const c = contestCopy(locale);
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
   const [status, setStatus] = useState<ContestStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<'errSession' | 'errGeneric' | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
       setStatus(await callContest());
     } catch (e: any) {
-      setError(ERRORS[e?.message] ?? GENERIC_ERROR);
+      setError(e?.message === 'unauthorized' ? 'errSession' : 'errGeneric');
     }
   }, []);
 
@@ -63,23 +53,26 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
   if (status?.entered) {
     content = (
       <>
-        <p className="text-2xl font-extrabold text-cream-50">Tu participes au tirage.</p>
+        <p className="text-2xl font-extrabold text-cream-50">{c.entered}</p>
         <p className="mt-2 text-[16px] text-lavender-100">
-          {trip && `${trip.from} – ${trip.to}, le ${frenchDate(trip.date)}. `}Conserve ton billet d’avion.
+          {trip &&
+            `${c.enteredTrip
+              .replace('{from}', cityDisplayName(trip.from, locale))
+              .replace('{to}', cityDisplayName(trip.to, locale))
+              .replace('{date}', contestDate(trip.date, locale))} `}
+          {c.keepTicket}
         </p>
       </>
     );
   } else if (phase !== 'open') {
     content = (
       <p className="text-2xl font-extrabold text-cream-50">
-        {phase === 'before'
-          ? `Ouverture le ${CONTEST.startLabel}.`
-          : `Participations closes. Tirage au sort le ${CONTEST.drawLabel}.`}
+        {phase === 'before' ? c.before : c.closed}
       </p>
     );
   } else if ((authLoading && !user) || (user && !status && !error)) {
     content = (
-      <div className="flex h-14 items-center" role="status" aria-label="Chargement">
+      <div className="flex h-14 items-center" role="status" aria-label={c.loading}>
         <Loader2 className="w-6 h-6 animate-spin text-lavender-200" />
       </div>
     );
@@ -87,12 +80,12 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
     content = (
       <>
         <Link href="/signup?next=/concours" className={action}>
-          Créer mon compte <ArrowRight className="w-5 h-5" />
+          {c.createAccount} <ArrowRight className="w-5 h-5" />
         </Link>
         <p className="mt-5 text-[15px] text-lavender-100">
-          Déjà membre ?{' '}
+          {c.already}{' '}
           <Link href="/login?next=/concours" className={textLink}>
-            Se connecter
+            {c.login}
           </Link>
         </p>
       </>
@@ -101,10 +94,10 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
     content = (
       <>
         <Link href="/voyager" className={action}>
-          Publier mon voyage <ArrowRight className="w-5 h-5" />
+          {c.publish} <ArrowRight className="w-5 h-5" />
         </Link>
         <p className="mt-5 text-[15px] text-lavender-100">
-          Publier ton voyage suffit pour participer.
+          {c.publishHint}
         </p>
       </>
     );
@@ -115,11 +108,10 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
       <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 py-14 sm:px-8 sm:py-20 md:grid-cols-[1fr_auto] md:gap-10 lg:px-12 lg:py-24">
         <div>
           <h1 className="text-[clamp(3rem,5.4vw,4.375rem)] font-extrabold leading-[0.95] tracking-[-0.045em] text-cream-50">
-            {CONTEST.prize}&nbsp;€ pour ton prochain vol.
+            {c.headline}
           </h1>
           <p className="mt-6 max-w-lg text-[18px] leading-relaxed text-lavender-100 sm:text-[20px]">
-            Publie un voyage sur Jibly et tente de gagner un bon d’achat de la compagnie aérienne de
-            ton choix.
+            {c.intro}
           </p>
           <div className="mt-9 min-h-[6rem]">
             {content}
@@ -128,10 +120,10 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
                 role="alert"
                 className="mt-4 max-w-md rounded-xl bg-blush-100 px-4 py-3 text-[15px] text-ink-600 first:mt-0"
               >
-                {error}
+                {c[error]}
                 {!status && (
                   <button type="button" onClick={load} className="ms-2 font-semibold underline">
-                    Réessayer
+                    {c.retry}
                   </button>
                 )}
               </div>
@@ -146,6 +138,8 @@ export function ContestHero({ phase }: { phase: ContestPhase }) {
 
 /** The prize, drawn as a boarding pass. */
 function Voucher({ entered }: { entered: boolean }) {
+  const { locale } = useI18n();
+  const c = contestCopy(locale);
   return (
     <div className="mx-auto w-[17.5rem] lg:me-12 lg:w-[19rem]">
       <div className="relative rotate-3 rounded-3xl bg-butter-300 text-ink-600">
@@ -154,9 +148,9 @@ function Voucher({ entered }: { entered: boolean }) {
             <span>Jibly</span>
             <span>GIVEAWAY</span>
           </div>
-          <p className="mt-6 text-[16px] font-bold">Bon d’achat</p>
+          <p className="mt-6 text-[16px] font-bold">{c.voucher}</p>
           <p className="num-display mt-1 text-[5rem] font-extrabold leading-[0.95] tracking-[-0.05em] lg:text-[5.5rem]">
-            {CONTEST.prize}&nbsp;€
+            {contestPrize(locale)}
           </p>
         </div>
 
@@ -169,17 +163,17 @@ function Voucher({ entered }: { entered: boolean }) {
         <div className="flex items-center justify-between gap-4 px-6 py-5">
           <dl className="space-y-2">
             <div>
-              <dt className="text-[12px] font-medium text-ink-500">Compagnie aérienne</dt>
-              <dd className="text-[15px] font-bold leading-snug">Au choix</dd>
+              <dt className="text-[12px] font-medium text-ink-500">{c.airline}</dt>
+              <dd className="text-[15px] font-bold leading-snug">{c.airlineChoice}</dd>
             </div>
             <div>
-              <dt className="text-[12px] font-medium text-ink-500">Tirage au sort</dt>
-              <dd className="text-[15px] font-bold leading-snug">{CONTEST.drawLabel}</dd>
+              <dt className="text-[12px] font-medium text-ink-500">{c.draw}</dt>
+              <dd className="text-[15px] font-bold leading-snug">{contestDate(CONTEST.drawDate, locale)}</dd>
             </div>
           </dl>
           {entered ? (
             <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-lavender-600 text-cream-50">
-              <Check className="h-6 w-6" strokeWidth={3} aria-label="Participation validée" />
+              <Check className="h-6 w-6" strokeWidth={3} aria-label={c.entryValid} />
             </span>
           ) : (
             <Plane
@@ -199,15 +193,13 @@ function Voucher({ entered }: { entered: boolean }) {
 export function ContestPublishNotice() {
   const { locale } = useI18n();
   if (contestPhase() !== 'open') return null;
-  const fr = locale === 'fr';
+  const c = contestCopy(locale);
   return (
     <p className="rounded-2xl bg-butter-100 px-4 py-3.5 text-[14px] leading-relaxed text-ink-600">
       <span className="font-bold">GIVEAWAY.</span>{' '}
-      {fr
-        ? `En publiant ce voyage, vous participez au tirage au sort pour gagner un bon d’achat de ${CONTEST.prize} € et vous acceptez le `
-        : `By publishing this trip, you enter the draw to win a €${CONTEST.prize} airline voucher and accept the `}
+      {c.noticeBefore}{' '}
       <Link href="/concours/reglement" target="_blank" className="font-semibold underline">
-        {fr ? 'règlement' : 'rules (in French)'}
+        {c.noticeRules}
       </Link>
       .
     </p>
@@ -231,9 +223,7 @@ export function ContestEntered() {
   return (
     <p className="mb-4 rounded-2xl bg-butter-100 px-4 py-3.5 text-start text-[14px] leading-relaxed text-ink-600">
       <span className="font-bold">GIVEAWAY.</span>{' '}
-      {locale === 'fr'
-        ? `Vous participez au tirage au sort du ${CONTEST.drawLabel}. Conservez votre billet d’avion.`
-        : 'You are in the draw on 12 February 2027. Keep your plane ticket.'}
+      {contestCopy(locale).noticeEntered}
     </p>
   );
 }
