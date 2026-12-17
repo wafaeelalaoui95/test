@@ -1,10 +1,11 @@
 import { getSiteUrl } from '@/lib/site-url';
 import { containsPhoneNumber, containsEmail } from '@/lib/safety';
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerClient } from '@/lib/supabase/server';
+import { getAdminClient, getServerClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 import { emailLang, type EmailLang } from '@/lib/email/language';
 import { formatName } from '@/lib/utils';
+import { savedLocale, wroteToYou } from '@/lib/i18n/notification-copy';
 import { sendPush } from '@/lib/push/send';
 
 /**
@@ -156,8 +157,9 @@ async function pushMessage(params: {
       .eq('id', params.senderId)
       .maybeSingle();
     const name = data?.full_name ? formatName(data.full_name).split(' ')[0] : '';
+    const { data: recipient } = await getAdminClient().auth.admin.getUserById(params.recipientId);
     await sendPush(params.recipientId, {
-      title: `${name || 'Quelqu’un'} vous a écrit`,
+      title: wroteToYou(name, savedLocale(recipient?.user)),
       body: params.body,
       link: `/me?chat=${params.bookingIntentId}`,
     });

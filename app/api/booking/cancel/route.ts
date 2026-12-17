@@ -184,18 +184,17 @@ export async function POST(req: NextRequest) {
     await syncRequestVisibility(body.bookingIntentId);
   }
 
-  // Tell the traveller. Best-effort and in-app only for now: the email
-  // templates are English-only, and this is the kind of message that reads
-  // badly in a language the reader did not choose.
+  // Tell the traveller. Best-effort and in-app only. Stored in French and
+  // translated when shown (lib/i18n/notification-copy.ts reads this wording).
   if (booking.traveler_user_id) {
     try {
       await admin.from('notifications').insert({
         user_id: booking.traveler_user_id,
         type: 'booking_cancelled_by_sender',
-        title: `${booking.item_title?.trim() || 'A parcel'} is no longer being sent`,
+        title: `Envoi annulé : ${booking.item_title?.trim() || 'ce colis'}`,
         body: body.note
-          ? `The sender cancelled: ${body.note}`
-          : 'The sender cancelled this booking.',
+          ? `L’expéditeur a annulé : ${body.note}`
+          : 'L’expéditeur a annulé cette réservation.',
         link: `/me?booking=${booking.id}`,
         related_booking_id: booking.id,
       });

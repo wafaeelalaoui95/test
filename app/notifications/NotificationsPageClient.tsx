@@ -13,6 +13,7 @@ import {
 import { browser, type Notification } from '@/lib/supabase/queries';
 import { useI18n } from '@/lib/i18n/context';
 import { intlLocale } from '@/lib/i18n/translations';
+import { notificationText } from '@/lib/i18n/notification-copy';
 
 const PAGE_SIZE = 30;
 
@@ -179,6 +180,7 @@ export default function NotificationsPageClient({
             <div className="bg-white rounded-2xl border border-ink-50 overflow-hidden">
               {items.map((n) => {
                 const isUnread = !n.read_at;
+                const text = notificationText(n, locale);
                 return (
                   <button
                     key={n.id}
@@ -201,11 +203,11 @@ export default function NotificationsPageClient({
                             : 'font-medium text-ink-500'
                         }`}
                       >
-                        {n.title}
+                        {text.title}
                       </div>
-                      {n.body && (
+                      {text.body && (
                         <div className="text-[13px] text-ink-400 mt-0.5">
-                          {n.body}
+                          {text.body}
                         </div>
                       )}
                       <div className="text-[11px] text-ink-300 mt-1 num-display">

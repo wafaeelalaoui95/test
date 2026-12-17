@@ -1,6 +1,8 @@
 import { timingSafeEqual } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { notificationText, savedLocale } from '@/lib/i18n/notification-copy';
 import { sendPush } from '@/lib/push/send';
+import { getAdminClient } from '@/lib/supabase/server';
 
 /**
  * POST /api/push/notification
@@ -35,6 +37,8 @@ export async function POST(req: NextRequest) {
       : /dispute|litige|problem|probleme/i.test(String(n.type)) || !n.link
         ? '/notifications'
         : n.link;
-  const sent = await sendPush(n.user_id, { title: n.title, body: n.body, link });
+  const { data } = await getAdminClient().auth.admin.getUserById(n.user_id);
+  const text = notificationText(n, savedLocale(data?.user));
+  const sent = await sendPush(n.user_id, { ...text, link });
   return NextResponse.json({ ok: true, sent });
 }

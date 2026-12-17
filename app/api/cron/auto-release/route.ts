@@ -185,13 +185,14 @@ export async function GET(req: NextRequest) {
     }
 
     // Best-effort, like everywhere else that writes here: the notifications
-    // table is managed outside this repo's migrations.
+    // table is managed outside this repo's migrations. Stored in French and
+    // translated when shown (lib/i18n/notification-copy.ts reads this wording).
     try {
       await admin.from('notifications').insert({
         user_id: booking.sender_id,
         type: 'delivery_auto_closed',
-        title: `${booking.item_title?.trim() || 'Your parcel'} is marked delivered`,
-        body: `Nobody reported a problem within ${AUTO_RELEASE_DAYS} days, so the delivery closed on its own.`,
+        title: `Livraison clôturée : ${booking.item_title?.trim() || 'votre colis'}`,
+        body: `Aucun problème signalé en ${AUTO_RELEASE_DAYS} jours : la livraison s’est clôturée automatiquement.`,
         link: `/me?booking=${booking.id}`,
         related_booking_id: booking.id,
       });

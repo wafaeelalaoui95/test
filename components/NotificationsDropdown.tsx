@@ -9,6 +9,7 @@ import { browser, type Notification } from '@/lib/supabase/queries';
 import { useAuth } from '@/lib/supabase/auth-provider';
 import { useI18n } from '@/lib/i18n/context';
 import { intlLocale } from '@/lib/i18n/translations';
+import { notificationText } from '@/lib/i18n/notification-copy';
 
 /**
  * Bell icon in the navbar that opens a small dropdown panel with the 5
@@ -284,6 +285,7 @@ export function NotificationsDropdown() {
               ) : (
                 items.map((n) => {
                   const isUnread = !n.read_at;
+                  const text = notificationText(n, locale);
                   return (
                     <button
                       key={n.id}
@@ -306,11 +308,11 @@ export function NotificationsDropdown() {
                               : 'font-medium text-ink-500'
                           }`}
                         >
-                          {n.title}
+                          {text.title}
                         </div>
-                        {n.body && (
+                        {text.body && (
                           <div className="text-[12px] text-ink-400 mt-0.5 truncate">
-                            {n.body}
+                            {text.body}
                           </div>
                         )}
                         <div className="text-[11px] text-ink-300 mt-0.5">
@@ -378,7 +380,7 @@ export function NotificationsDropdown() {
                   <span className="flex-shrink-0 text-[22px] mt-0.5">{emojiFor(detailNotif.type)}</span>
                   <div className="min-w-0">
                     <h3 className="text-[16px] font-bold text-ink-600 leading-snug">
-                      {detailNotif.title}
+                      {notificationText(detailNotif, locale).title}
                     </h3>
                     <div className="text-[11px] text-ink-300 mt-1">
                       {relativeTime(detailNotif.created_at)}
@@ -395,9 +397,9 @@ export function NotificationsDropdown() {
                 </button>
               </div>
 
-              {detailNotif.body && (
+              {notificationText(detailNotif, locale).body && (
                 <p className="px-5 text-[14px] text-ink-500 leading-relaxed whitespace-pre-line">
-                  {detailNotif.body}
+                  {notificationText(detailNotif, locale).body}
                 </p>
               )}
 
