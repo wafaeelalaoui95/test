@@ -1082,6 +1082,7 @@ export const es: Translations = {
   payout_country_placeholder: "Elija un país",
   payout_country_hint: "El pago llega a una cuenta bancaria en Europa, el Reino Unido o Suiza. Muchas personas que viajan en estas rutas tienen una, aunque vivan en otro lugar. Esta elección es definitiva.",
   payout_manage_cta: "Gestionar mis datos bancarios",
+  payout_bank_label: "Sus pagos llegan a esta cuenta:",
   payout_manage_failed: "No se ha podido abrir su espacio de cobros",
   payout_reminder_countries: "El abono se realiza en una cuenta bancaria en Europa, el Reino Unido o Suiza. Si la suya está en otro lugar, es mejor saberlo antes de transportar nada.",
   payout_countries_traveller: "Para recibir su compensación como viajero, actualmente solo necesita una cuenta bancaria europea. Muy pronto ampliaremos los pagos a nuevos países.",

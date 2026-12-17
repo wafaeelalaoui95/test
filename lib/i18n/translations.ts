@@ -1214,6 +1214,7 @@ export type Translations = {
   payout_country_placeholder: string;
   payout_country_hint: string;
   payout_manage_cta: string;
+  payout_bank_label: string;
   payout_manage_failed: string;
   payout_reminder_countries: string;
   payout_countries_traveller: string;
@@ -2670,6 +2671,7 @@ export const translations: Record<Locale, Translations> = {
     payout_country_placeholder: 'Choisissez un pays',
     payout_country_hint: 'Le paiement arrive sur un compte bancaire en Europe, au Royaume-Uni ou en Suisse. Beaucoup de voyageurs sur ces lignes en ont un, même s’ils vivent ailleurs. Ce choix est définitif.',
     payout_manage_cta: 'Gérer mes coordonnées bancaires',
+    payout_bank_label: 'Vos paiements arrivent sur ce compte :',
     payout_manage_failed: 'Impossible d\'ouvrir votre espace paiements',
     payout_reminder_countries: 'Le versement se fait sur un compte bancaire en Europe, au Royaume-Uni ou en Suisse. Si le vôtre est ailleurs, mieux vaut le savoir avant de transporter.',
     payout_countries_traveller: 'Pour recevoir votre compensation en tant que voyageur, il vous suffit actuellement de disposer d’un compte bancaire européen. Nous étendons très bientôt les paiements à de nouveaux pays.',
@@ -4119,6 +4121,7 @@ export const translations: Record<Locale, Translations> = {
     payout_country_placeholder: 'Choose a country',
     payout_country_hint: 'Payment arrives in a bank account in Europe, the UK or Switzerland. Many travellers on these routes have one even if they live elsewhere. This choice is permanent.',
     payout_manage_cta: 'Manage my bank details',
+    payout_bank_label: 'Your payments go to this account:',
     payout_manage_failed: 'Couldn\'t open your payouts area',
     payout_reminder_countries: 'Payment goes to a bank account in Europe, the UK or Switzerland. If yours is elsewhere, better to know before you carry anything.',
     payout_countries_traveller: 'To receive your compensation as a traveller, all you currently need is a European bank account. We are extending payouts to more countries very soon.',

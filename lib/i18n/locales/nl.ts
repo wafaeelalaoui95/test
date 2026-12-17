@@ -1082,6 +1082,7 @@ export const nl: Translations = {
   payout_country_placeholder: "Kies een land",
   payout_country_hint: "De uitbetaling komt op een bankrekening in Europa, het Verenigd Koninkrijk of Zwitserland. Veel reizigers op deze routes hebben er een, ook als ze ergens anders wonen. Deze keuze is definitief.",
   payout_manage_cta: "Mijn bankgegevens beheren",
+  payout_bank_label: "Je betalingen komen op deze rekening:",
   payout_manage_failed: "Je uitbetalingsomgeving kon niet worden geopend",
   payout_reminder_countries: "De uitbetaling gebeurt op een bankrekening in Europa, het Verenigd Koninkrijk of Zwitserland. Staat die van jou ergens anders, dan is het beter om dat te weten voordat je iets meeneemt.",
   payout_countries_traveller: "Om als reiziger je vergoeding te ontvangen, heb je momenteel alleen een Europese bankrekening nodig. We breiden de uitbetalingen binnenkort uit naar nieuwe landen.",

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import type Stripe from 'stripe';
 import { getStripe } from '@/lib/stripe/server';
 import {
   syncConnectAccount,
@@ -9,6 +10,17 @@ import { unsupportedRequirements } from '@/lib/stripe/onboarding';
 import { retryPendingPayouts } from '@/lib/stripe/payout';
 import { getGlobalRecipient, refreshGlobalRecipient } from '@/lib/stripe/global-payout';
 import { getServerClient } from '@/lib/supabase/server';
+
+/** Which bank account payouts go to. Stripe never returns more than the last 4. */
+function bankOnFile(account: Stripe.Account) {
+  const banks = (account.external_accounts?.data ?? []).filter(
+    (x): x is Stripe.BankAccount => x.object === 'bank_account'
+  );
+  const defaults = banks.filter((b) => b.default_for_currency);
+  const bank =
+    defaults.find((b) => b.currency === account.default_currency) ?? defaults[0] ?? banks[0];
+  return bank ? { name: bank.bank_name, country: bank.country, last4: bank.last4 } : null;
+}
 
 /**
  * GET /api/connect/status
@@ -56,6 +68,9 @@ export async function GET() {
         identityVerified: !!profile?.identity_verified_at,
         needsOnboarding: !payable,
         country: recipient.country,
+        bank: recipient.bank_last4
+          ? { name: recipient.bank_name, country: recipient.country, last4: recipient.bank_last4 }
+          : null,
         global: {
           status: recipient.status,
           bankName: recipient.bank_name,
@@ -91,6 +106,8 @@ export async function GET() {
   // Needed even for a finished account: it decides whether changing bank asks
   // for an IBAN or a sort code. It is immutable, so it is safe to trust.
   let country: string | null = null;
+  // Shown back to the traveler so they can spot a wrong account themselves.
+  let bank: ReturnType<typeof bankOnFile> = null;
   // Set only when the Stripe read itself failed — see the catch below.
   let stripeError: string | null = null;
   let stripeErrorMessage: string | null = null;
@@ -106,6 +123,7 @@ export async function GET() {
     );
     const syncedUserId = await syncConnectAccount(account);
     country = account.country ?? null;
+    bank = bankOnFile(account);
     // isAccountPayable, not account.payouts_enabled: Stripe sets that flag
     // while requirements are still outstanding, so trusting it tells a
     // traveler who abandoned onboarding that they are all set.
@@ -191,6 +209,7 @@ export async function GET() {
     identityVerified: !!profile.identity_verified_at,
     needsOnboarding: !payoutsEnabled,
     country,
+    bank,
     requirementsDue,
     unsupported,
     canSelfServe: unsupported.length === 0,

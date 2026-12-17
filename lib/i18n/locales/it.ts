@@ -1082,6 +1082,7 @@ export const it: Translations = {
   payout_country_placeholder: "Scelga un paese",
   payout_country_hint: "Il pagamento arriva su un conto bancario in Europa, nel Regno Unito o in Svizzera. Molti viaggiatori su queste tratte ne hanno uno, anche se vivono altrove. Questa scelta è definitiva.",
   payout_manage_cta: "Gestire le mie coordinate bancarie",
+  payout_bank_label: "I Suoi pagamenti arrivano su questo conto:",
   payout_manage_failed: "Impossibile aprire la Sua area pagamenti",
   payout_reminder_countries: "Il versamento avviene su un conto bancario in Europa, nel Regno Unito o in Svizzera. Se il Suo è altrove, è meglio saperlo prima di trasportare.",
   payout_countries_traveller: "Per ricevere il Suo compenso come viaggiatore, attualmente Le basta disporre di un conto bancario europeo. Estenderemo molto presto i pagamenti a nuovi paesi.",

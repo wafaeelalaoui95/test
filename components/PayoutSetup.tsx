@@ -151,8 +151,30 @@ export function SetupPayoutsButton({
 // Where an already-onboarded traveler goes to check or change their bank
 // details. Stripe hosts it; we never see an account number.
 export function ManagePayoutsButton() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
+  const [bank, setBank] = useState<{
+    name: string | null;
+    country: string | null;
+    last4: string;
+  } | null>(null);
+
+  // Read again when the form closes, so a corrected account shows at once.
+  // On failure nothing is shown: better than an account that may be outdated.
+  useEffect(() => {
+    if (open) return;
+    let cancelled = false;
+    setBank(null);
+    fetch('/api/connect/status')
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setBank(d?.bank?.last4 ? d.bank : null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   // This used to call /api/connect/dashboard, which mints a Stripe Express
   // login link — and Express dashboards don't exist for Custom accounts, so it
@@ -165,13 +187,28 @@ export function ManagePayoutsButton() {
   // rather than adding a second one.
   if (open) return <PayoutOnboarding bankOnly onDone={() => setOpen(false)} />;
 
+  const bankCountry = bank?.country
+    ? new Intl.DisplayNames([locale], { type: 'region' }).of(bank.country)
+    : null;
+
   return (
-    <button
-      onClick={() => setOpen(true)}
-      className="text-[13px] text-ink-600 underline underline-offset-2"
-    >
-      {t.payout_manage_cta}
-    </button>
+    <>
+      {bank && (
+        <div className="mb-4">
+          <p className="text-[12px] text-ink-400">{t.payout_bank_label}</p>
+          <p className="text-[14px] font-medium text-ink-900 break-words">
+            {[bank.name, bankCountry].filter(Boolean).map((x) => `${x} · `)}
+            <span dir="ltr" className="whitespace-nowrap">•••• {bank.last4}</span>
+          </p>
+        </div>
+      )}
+      <button
+        onClick={() => setOpen(true)}
+        className="text-[13px] text-ink-600 underline underline-offset-2"
+      >
+        {t.payout_manage_cta}
+      </button>
+    </>
   );
 }
 

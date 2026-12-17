@@ -1082,6 +1082,7 @@ export const de: Translations = {
   payout_country_placeholder: "Land wählen",
   payout_country_hint: "Die Zahlung geht auf ein Bankkonto in Europa, im Vereinigten Königreich oder in der Schweiz. Viele Reisende auf diesen Strecken haben eines, auch wenn sie woanders leben. Diese Wahl ist endgültig.",
   payout_manage_cta: "Bankverbindung verwalten",
+  payout_bank_label: "Ihre Zahlungen gehen auf dieses Konto:",
   payout_manage_failed: "Ihr Auszahlungsbereich konnte nicht geöffnet werden",
   payout_reminder_countries: "Die Auszahlung erfolgt auf ein Bankkonto in Europa, im Vereinigten Königreich oder in der Schweiz. Wenn Ihres woanders ist, sollten Sie das vor dem Transport wissen.",
   payout_countries_traveller: "Um Ihre Vergütung als reisende Person zu erhalten, brauchen Sie derzeit nur ein europäisches Bankkonto. Wir erweitern die Auszahlungen sehr bald auf weitere Länder.",
