@@ -20,6 +20,8 @@ const COUNTRY_ZONE: Record<string, string> = {
   BG: 'Europe/Sofia', HR: 'Europe/Zagreb', LU: 'Europe/Luxembourg', CH: 'Europe/Zurich',
   DZ: 'Africa/Algiers', TN: 'Africa/Tunis', EG: 'Africa/Cairo', LB: 'Asia/Beirut',
   AE: 'Asia/Dubai', QA: 'Asia/Qatar', SA: 'Asia/Riyadh',
+  // Bali's zone, the only Indonesian hub listed. Australia: Sydney by default.
+  ID: 'Asia/Makassar', AU: 'Australia/Sydney',
 };
 
 // Countries spanning several zones: decided by the hub city.
@@ -29,6 +31,9 @@ const CITY_ZONE: Record<string, string> = {
   'New York': 'America/New_York', Boston: 'America/New_York', Washington: 'America/New_York',
   Miami: 'America/New_York', Chicago: 'America/Chicago', Houston: 'America/Chicago',
   'Los Angeles': 'America/Los_Angeles', 'San Francisco': 'America/Los_Angeles',
+  Sydney: 'Australia/Sydney', Canberra: 'Australia/Sydney', Melbourne: 'Australia/Melbourne',
+  Brisbane: 'Australia/Brisbane', 'Gold Coast': 'Australia/Brisbane',
+  Perth: 'Australia/Perth', 'Adélaïde': 'Australia/Adelaide',
 };
 
 function zoneFor(country?: string | null, city?: string | null): string {

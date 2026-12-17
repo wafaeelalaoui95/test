@@ -176,6 +176,22 @@ export const COUNTRIES: Country[] = [
     cities: ['Riyad', 'Djeddah', 'Médine'],
     lat: 23.9, lng: 45.1,
   },
+  {
+    code: 'ID',
+    name_fr: 'Indonésie',
+    name_en: 'Indonesia',
+    flag: '🇮🇩',
+    cities: ['Bali'],
+    lat: -2.5, lng: 118.0,
+  },
+  {
+    code: 'AU',
+    name_fr: 'Australie',
+    name_en: 'Australia',
+    flag: '🇦🇺',
+    cities: ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adélaïde', 'Gold Coast', 'Canberra'],
+    lat: -25.3, lng: 133.8,
+  },
 ];
 
 export function findCountry(code: string): Country | undefined {
@@ -272,6 +288,8 @@ const CITY_EN: Record<string, string> = {
   'Dubaï': 'Dubai',
   // Arabie saoudite
   Djeddah: 'Jeddah', 'Médine': 'Medina', Riyad: 'Riyadh',
+  // Australie
+  'Adélaïde': 'Adelaide',
 };
 
 /**
@@ -307,6 +325,7 @@ const CITY_L10N: Record<string, Record<string, string>> = {
     'Le Caire': 'El Cairo', Alexandrie: 'Alejandría', 'Charm el-Cheikh': 'Sharm el-Sheij',
     Beyrouth: 'Beirut', 'Dubaï': 'Dubái', 'Abu Dhabi': 'Abu Dabi',
     Riyad: 'Riad', Djeddah: 'Yeda', 'Médine': 'Medina',
+    Sydney: 'Sídney', 'Adélaïde': 'Adelaida',
   },
   de: {
     Nice: 'Nizza', Strasbourg: 'Straßburg',
@@ -377,6 +396,7 @@ const CITY_L10N: Record<string, Record<string, string>> = {
     'Le Caire': 'Cairo', Alexandrie: 'Alexandria', 'Charm el-Cheikh': 'Sharm el-Sheikh',
     Beyrouth: 'Beirute', 'Dubaï': 'Dubai',
     Riyad: 'Riade', Djeddah: 'Jidá', 'Médine': 'Medina',
+    'Adélaïde': 'Adelaide', Canberra: 'Camberra',
   },
   // Arabic: every city, since a Latin-script name in an Arabic sentence
   // reads badly.
@@ -406,6 +426,9 @@ const CITY_L10N: Record<string, Record<string, string>> = {
     'Dubaï': 'دبي', 'Abu Dhabi': 'أبوظبي',
     Doha: 'الدوحة',
     Riyad: 'الرياض', Djeddah: 'جدة', 'Médine': 'المدينة المنورة',
+    Bali: 'بالي',
+    Sydney: 'سيدني', Melbourne: 'ملبورن', Brisbane: 'بريزبن', Perth: 'بيرث',
+    'Adélaïde': 'أديلايد', 'Gold Coast': 'غولد كوست', Canberra: 'كانبرا',
   },
 };
 
@@ -514,6 +537,13 @@ export const CITY_COORDS: Record<string, { lat: number; lng: number }> = {
   // Arabie saoudite
   Riyad: { lat: 24.7, lng: 46.7 }, Djeddah: { lat: 21.5, lng: 39.2 },
   'Médine': { lat: 24.5, lng: 39.6 },
+  // Indonésie
+  Bali: { lat: -8.7, lng: 115.2 },
+  // Australie
+  Sydney: { lat: -33.9, lng: 151.2 }, Melbourne: { lat: -37.8, lng: 145.0 },
+  Brisbane: { lat: -27.5, lng: 153.0 }, Perth: { lat: -31.9, lng: 115.9 },
+  'Adélaïde': { lat: -34.9, lng: 138.6 }, 'Gold Coast': { lat: -28.0, lng: 153.4 },
+  Canberra: { lat: -35.3, lng: 149.1 },
 };
 
 /**
