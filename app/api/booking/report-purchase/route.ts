@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { purchaseReportedSenderEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailLang } from '@/lib/email/language';
 import { formatName } from '@/lib/utils';
 import { isPurchase, purchaseBudgetCents } from '@/lib/purchase';
 
@@ -137,7 +138,7 @@ export async function POST(req: NextRequest) {
         const name = profiles?.find((p) => p.id === id)?.full_name;
         return name ? formatName(name).split(' ')[0] : null;
       };
-      const template = purchaseReportedSenderEmail({
+      const template = emailTemplates(emailLang(userData?.user)).purchaseReportedSenderEmail({
         senderFirstName: firstName(b.sender_id),
         travelerFirstName: firstName(user.id),
         itemTitle: b.item_title,

@@ -2,7 +2,8 @@ import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getStripe } from '@/lib/stripe/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { unfinishedPaymentEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailLang } from '@/lib/email/language';
 import { formatName } from '@/lib/utils';
 
 // =============================================================================
@@ -145,7 +146,7 @@ export async function findUnfinishedPayments(admin: SupabaseClient, onlyUserId?:
       travelerName: traveler,
       tripStillOpen,
       followupSentAt: sentStamp,
-      template: unfinishedPaymentEmail({
+      template: emailTemplates(emailLang(authData?.user)).unfinishedPaymentEmail({
         firstName: firstName(profile.full_name),
         pickupCity,
         destinationCity,

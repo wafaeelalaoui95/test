@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { offerWaitingReminderEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailLang } from '@/lib/email/language';
 import { formatName } from '@/lib/utils';
 import { hasTripDeparted } from '@/lib/trip-departure';
 
@@ -8,7 +9,7 @@ import { hasTripDeparted } from '@/lib/trip-departure';
 // Offer reminders — "a traveller is waiting for your answer"
 // =============================================================================
 // On the day of the sender's date, a sender who still has an unanswered offer
-// from a traveller gets one email (French only) telling them so.
+// from a traveller gets one email telling them so.
 //
 // The deadline-day email (/api/cron/stale-requests) skips every request with a
 // booking on it, offers included, because "nobody has taken your parcel" would
@@ -131,7 +132,7 @@ export async function findOfferReminders(admin: SupabaseClient, requestId?: stri
       route: `${request.pickup_city} → ${request.destination_city}`,
       requestDate: request.desired_delivery_date,
       offerCount: offers.length,
-      template: offerWaitingReminderEmail({
+      template: emailTemplates(emailLang(userData?.user)).offerWaitingReminderEmail({
         senderFirstName: first(request.user_id),
         travelerFirstName: offers.length === 1 ? first(latest.traveler_user_id) : null,
         offerCount: offers.length,

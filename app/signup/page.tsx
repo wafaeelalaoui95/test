@@ -48,7 +48,8 @@ export default function SignupPage() {
             // "yassine" in the first message they ever get from Jibly.
             // signup_source: the campaign link they arrived by, if any
             // (lib/utm.ts) — what the admin's "Campagnes" section counts.
-            data: { full_name: formatName(fullName), signup_source: readUtm() },
+            // ui_locale: the language of their emails (lib/email/language.ts).
+            data: { full_name: formatName(fullName), signup_source: readUtm(), ui_locale: locale },
             emailRedirectTo: `${window.location.origin}/auth/callback?next=${nextPath()}`,
           },
         }),

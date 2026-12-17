@@ -9,11 +9,11 @@ wrapper, same palette. If `BRAND` in `templates.ts` changes, change it here
 too — nothing enforces that, which is the price of half the emails living in
 someone else's dashboard.
 
-**English only, and deliberately.** Every other Jibly email is French, because
-by then we know who we are writing to. These two reach someone who has never
-signed in and whose language we have no way of knowing, so rather than guess
-wrong they use the one most people can read. There is no `locale` on `profiles`
-to consult even if we wanted to.
+**English only, and deliberately**, for everyone. Every other Jibly email is in
+French or English depending on the language the member uses on the site
+(`lib/email/language.ts`). The same value is available here as
+`{{ .Data.ui_locale }}` for accounts created since 2026-12-17, if these two ever
+need a French version.
 
 **The links are built by hand, NOT with `{{ .ConfirmationURL }}`.** That one
 produces a PKCE link, which needs a `code_verifier` cookie left in the browser

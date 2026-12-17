@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
 import { getAdminContext } from '@/lib/admin';
 import { findAudience, previewEmail, recentBroadcasts, sendOne, sendToAll } from '@/lib/broadcast';
+import { emailLang } from '@/lib/email/language';
 import { formatName } from '@/lib/utils';
 
 /**
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
     if (!email) return NextResponse.json({ error: 'Pas d’e-mail sur votre compte' }, { status: 409 });
     const { data: profile } = await admin.from('profiles').select('full_name').eq('id', userId).maybeSingle();
     const firstName = formatName(profile?.full_name ?? '').split(' ')[0] || null;
-    const ok = await sendOne({ userId, email, firstName });
+    const ok = await sendOne({ userId, email, firstName, lang: emailLang(data?.user) });
     return ok
       ? NextResponse.json({ ok: true, to: email })
       : NextResponse.json({ error: 'Envoi échoué' }, { status: 502 });

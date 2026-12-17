@@ -2,7 +2,8 @@ import { hasTripDeparted } from '@/lib/trip-departure';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { findCountryByName } from '@/lib/countries';
 import { formatName } from '@/lib/utils';
-import { tripMatchSenderEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailLang } from '@/lib/email/language';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 
 // =============================================================================
@@ -208,7 +209,7 @@ export async function buildMatchAlert(admin: SupabaseClient, alert: any) {
   // > 0 when the trip leaves after the sender's date (see LATE_WINDOW_DAYS).
   const daysLate = Math.max(0, daysBetween(request.desired_delivery_date, trip.departure_date));
 
-  const template = tripMatchSenderEmail({
+  const template = emailTemplates(emailLang(userRes?.user)).tripMatchSenderEmail({
     senderFirstName: firstName(request.user_id),
     travelerFirstName: firstName(trip.user_id),
     tier: alert.tier,

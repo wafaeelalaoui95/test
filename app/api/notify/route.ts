@@ -18,27 +18,10 @@ import { createClient } from '@supabase/supabase-js';
 import { getServerClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 import { travelerNetFromTotal, formatName } from '@/lib/utils';
-import {
-  senderGotProposalEmail,
-  travelerGotBookingEmail,
-  bookingConfirmedSenderEmail,
-  bookingConfirmedTravelerEmail,
-  proposalDeclinedTravelerEmail,
-  bookingDeclinedSenderEmail,
-} from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { anItem, emailDate, emailLang, quoted, yourItem } from '@/lib/email/language';
 import { getSiteUrl } from '@/lib/site-url';
 export const dynamic = 'force-dynamic';
-
-// ITEM_CATEGORIES holds translation keys; a server route has no locale, so
-// the sender-facing email needs its own French words (same as trip/cancel).
-const DECLINE_CATEGORY_LABEL: Record<string, string> = {
-  documents: 'vos documents',
-  cles: 'vos clés',
-  vetements: 'vos vêtements',
-  electronique: 'vos appareils électroniques',
-  petits_objets: 'votre colis',
-  otc: 'vos médicaments',
-};
 
 type NotifyPayload = {
   event:
@@ -141,12 +124,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, reason: 'no_email' });
     }
     const toEmail = userRes.user.email;
+    const lang = emailLang(userRes.user);
+    const emails = emailTemplates(lang);
 
-    // Build the template based on the event
     // Build the template based on the event
     let template: { subject: string; html: string; text: string };
     if (body.event === 'sender-got-proposal') {
-      template = senderGotProposalEmail({
+      template = emails.senderGotProposalEmail({
         senderFirstName: firstName(senderProfile?.full_name),
         travelerFirstName: firstName(travelerProfile?.full_name),
         pickupCity: booking.pickup_city,
@@ -155,7 +139,7 @@ export async function POST(req: Request) {
         bookingId: booking.id,
       });
     } else if (body.event === 'traveler-got-booking') {
-      template = travelerGotBookingEmail({
+      template = emails.travelerGotBookingEmail({
         travelerFirstName: firstName(travelerProfile?.full_name),
         senderFirstName: firstName(senderProfile?.full_name),
         pickupCity: booking.pickup_city,
@@ -173,7 +157,7 @@ export async function POST(req: Request) {
       // codes at once. The sender must in any case NEVER receive the pickup
       // code: that one is the traveler's, and if both parties hold it the
       // sender can confirm a handover that never happened.
-      template = bookingConfirmedSenderEmail({
+      template = emails.bookingConfirmedSenderEmail({
         senderFirstName: firstName(senderProfile?.full_name),
         travelerFirstName: firstName(travelerProfile?.full_name),
         pickupCity: booking.pickup_city,
@@ -187,7 +171,7 @@ export async function POST(req: Request) {
       if (!booking.pickup_code) {
         return NextResponse.json({ ok: false, reason: 'no_pickup_code' });
       }
-      template = bookingConfirmedTravelerEmail({
+      template = emails.bookingConfirmedTravelerEmail({
         travelerFirstName: firstName(travelerProfile?.full_name),
         senderFirstName: firstName(senderProfile?.full_name),
         pickupCity: booking.pickup_city,
@@ -204,7 +188,7 @@ export async function POST(req: Request) {
       // It also makes a rule honest elsewhere: a sender can no longer withdraw
       // a parcel while an offer is live, they have to decline it first. That
       // only protects the traveller if declining actually reaches them.
-      // French, ready for a sentence: their own words in guillemets.
+      // For the in-app notification, which is French. The email has its own.
       const itemWords = booking.item_title?.trim() || booking.item_description?.trim();
       const itemLabel = itemWords ? `« ${itemWords} »` : 'ce colis';
 
@@ -225,21 +209,18 @@ export async function POST(req: Request) {
       }
       const { data: alts } = await altQuery;
 
-      template = proposalDeclinedTravelerEmail({
+      template = emails.proposalDeclinedTravelerEmail({
         travelerFirstName: firstName(travelerProfile?.full_name),
         senderFirstName: firstName(senderProfile?.full_name),
-        itemLabel,
+        itemLabel: itemWords ? quoted(itemWords, lang) : lang === 'fr' ? 'ce colis' : 'this parcel',
         pickupCity: booking.pickup_city,
         destinationCity: booking.destination_city,
         alternatives: (alts ?? []).map((a: any) => ({
-          itemLabel: a.item_title?.trim() || 'Un colis',
+          itemLabel: anItem(a.item_title, null, lang),
           pickupCity: a.pickup_city,
           destinationCity: a.destination_city,
           budget: a.budget,
-          byDate: new Intl.DateTimeFormat('fr-FR', {
-            day: 'numeric',
-            month: 'short',
-          }).format(new Date(a.desired_delivery_date)),
+          byDate: emailDate(a.desired_delivery_date, lang, { day: 'numeric', month: 'short' }),
         })),
       });
 
@@ -266,10 +247,8 @@ export async function POST(req: Request) {
       if (user.id !== travelerId || booking.status !== 'cancelled') {
         return NextResponse.json({ ok: false, reason: 'not_declined' }, { status: 403 });
       }
-      const itemWords = booking.item_title?.trim();
-      const itemLabel = itemWords
-        ? `« ${itemWords} »`
-        : DECLINE_CATEGORY_LABEL[booking.item_category] || 'votre colis';
+      // For the in-app notification, which is French. The email has its own.
+      const itemLabel = yourItem(booking.item_title, booking.item_category, 'fr');
 
       // Other open trips on the same route, so "find another" has something
       // in it. Never the traveller who just said no, never the sender's own.
@@ -291,10 +270,10 @@ export async function POST(req: Request) {
         : { data: [] as any[] };
       const altName = new Map((altProfiles ?? []).map((p: any) => [p.id, p.full_name]));
 
-      template = bookingDeclinedSenderEmail({
+      template = emails.bookingDeclinedSenderEmail({
         senderFirstName: firstName(senderProfile?.full_name),
         travelerFirstName: firstName(travelerProfile?.full_name),
-        itemLabel,
+        itemLabel: yourItem(booking.item_title, booking.item_category, lang),
         pickupCity: booking.pickup_city,
         destinationCity: booking.destination_city,
         holdReleased: !!booking.payment_intent_id,
@@ -302,10 +281,7 @@ export async function POST(req: Request) {
           travelerFirstName: firstName(altName.get(t.user_id)),
           departureCity: t.departure_city,
           arrivalCity: t.arrival_city,
-          departureDate: new Intl.DateTimeFormat('fr-FR', {
-            day: 'numeric',
-            month: 'short',
-          }).format(new Date(t.departure_date)),
+          departureDate: emailDate(t.departure_date, lang, { day: 'numeric', month: 'short' }),
           compensationMin: t.compensation_min,
         })),
         searchUrl:

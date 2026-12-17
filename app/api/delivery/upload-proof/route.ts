@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { deliveryProvedEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailDate, emailLang, yourItem } from '@/lib/email/language';
 import { AUTO_RELEASE_DAYS } from '@/lib/constants';
 import { formatName } from '@/lib/utils';
 import { closeTripAfterDelivery } from '@/lib/trip-close';
@@ -192,18 +193,15 @@ async function tellSenderTheClockStarted(bookingIntentId: string) {
   const first = (full: string | null | undefined) =>
     full ? formatName(full).split(' ')[0] : null;
 
-  const template = deliveryProvedEmail({
+  const lang = emailLang(userData?.user);
+  const template = emailTemplates(lang).deliveryProvedEmail({
     senderFirstName: first(senderProfile.data?.full_name),
     travelerFirstName: first(travelerProfile.data?.full_name),
-    itemLabel: booking.item_title?.trim() ? `« ${booking.item_title.trim()} »` : 'votre colis',
+    itemLabel: yourItem(booking.item_title, null, lang),
     pickupCity: booking.pickup_city,
     destinationCity: booking.destination_city,
     receiverName: booking.delivery_proof_receiver_name,
-    deadline: new Intl.DateTimeFormat('fr-FR', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(deadline),
+    deadline: emailDate(deadline, lang),
     days: AUTO_RELEASE_DAYS,
     bookingId: booking.id,
   });

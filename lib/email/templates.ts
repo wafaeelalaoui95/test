@@ -10,12 +10,13 @@ import { getSiteUrl } from '@/lib/site-url';
 // background, ink text, lavender accent). Wide-compatible HTML (table-
 // based for Gmail/Outlook), no external CSS or webfonts.
 //
-// FRENCH ONLY, at the operator's request (2026-11-23). Nothing records a
-// person's language — there is no locale column on a profile — so there is one
-// version of each email, written in French with "vous". Amounts use French
+// THE FRENCH VERSIONS, written with "vous". The English ones live in
+// templates-en.ts, same names and inputs; lib/email/index.ts picks one from the
+// language the member uses on the site (lib/email/language.ts). Change a
+// sentence here, change it there too. Amounts use French
 // formatting (17,75 €) through eur() below.
 
-const BRAND = {
+export const BRAND = {
   cream: '#FFF8F0',
   ink: '#1A1614',
   inkSoft: '#5A524A',
@@ -48,15 +49,14 @@ function greet(firstName: string | null): string {
 }
 
 // Shared HTML scaffold — used by every email template
-// `lang` only changes the wrapper's own words (footer). Every email is French
-// now, so French is the default.
+// `lang` only changes the wrapper's own words (footer).
 // `unsubscribeUrl`: only for e-mails sent to every member (lib/broadcast.ts),
 // never for booking, payment or security e-mails, which nobody can opt out of.
-function wrapHtml(content: string, preheader: string, lang: 'en' | 'fr' = 'fr', unsubscribeUrl?: string): string {
+export function wrapHtml(content: string, preheader: string, lang: 'en' | 'fr' = 'fr', unsubscribeUrl?: string): string {
   const footer =
     lang === 'fr'
-      ? { why: 'Vous recevez cet e-mail car vous avez un compte Jibly.', link: 'Accéder à mon espace' }
-      : { why: 'You are receiving this because you have a Jibly account.', link: 'Go to your account' };
+      ? { why: 'Vous recevez cet e-mail car vous avez un compte Jibly.', link: 'Accéder à mon espace', stop: 'Vous ne souhaitez plus recevoir ces rappels ?', unsubscribe: 'Se désabonner' }
+      : { why: 'You are receiving this because you have a Jibly account.', link: 'Go to your account', stop: 'Don’t want these reminders any more?', unsubscribe: 'Unsubscribe' };
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
@@ -85,7 +85,7 @@ function wrapHtml(content: string, preheader: string, lang: 'en' | 'fr' = 'fr', 
                 ${footer.why}<br>
                 <a href="${BASE_URL}/me" style="color:${BRAND.inkSoft};text-decoration:underline;">${footer.link}</a>${
                   unsubscribeUrl
-                    ? `<br>Vous ne souhaitez plus recevoir ces rappels ? <a href="${unsubscribeUrl}" style="color:${BRAND.inkSoft};text-decoration:underline;">Se désabonner</a>`
+                    ? `<br>${footer.stop} <a href="${unsubscribeUrl}" style="color:${BRAND.inkSoft};text-decoration:underline;">${footer.unsubscribe}</a>`
                     : ''
                 }
               </p>
@@ -655,7 +655,7 @@ export function requestDateReachedEmail(input: {
 // Tiny HTML escape — used only on user-controlled fields (item descriptions).
 // Keeps the templates safe from senders injecting markup. Not exhaustive,
 // but enough for Gmail/Outlook rendering.
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

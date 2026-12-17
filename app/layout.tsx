@@ -7,6 +7,7 @@ import { Footer } from '@/components/layout/Footer';
 import { MessagingProvider } from '@/components/GlobalMessaging';
 import { I18nProvider } from '@/lib/i18n/context';
 import { AuthProvider } from '@/lib/supabase/auth-provider';
+import { LocaleSync } from '@/components/LocaleSync';
 import { getSiteUrl } from '@/lib/site-url';
 import { SHARE_IMAGE } from '@/lib/seo';
 import { UtmCapture } from '@/components/UtmCapture';
@@ -73,6 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <I18nProvider>
           <AuthProvider>
             <NativeApp />
+            <LocaleSync />
             <MessagingProvider>
               <Navbar />
               <main className="relative">{children}</main>

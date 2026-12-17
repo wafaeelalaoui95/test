@@ -10,13 +10,17 @@ type I18nContextValue = {
   setLocale: (l: Locale) => void;
   t: Translations;
   isRTL: boolean;
+  /** False until the stored/browser language has been read (first paint is French). */
+  ready: boolean;
 };
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 // Resolve the preferred locale on the client: an explicit stored choice
-// wins, otherwise we fall back to the browser language when we support it
-// (en, es, de, nl), and to French for everything else.
+// wins, otherwise we fall back to the browser language when we support it,
+// and to English for everything else. Arabic is the exception: it is not
+// offered yet and those visitors are mostly Moroccan, so they get French
+// (same rule as frOrEn).
 function detectLocale(): Locale {
   if (typeof window === 'undefined') return 'fr';
   try {
@@ -27,7 +31,7 @@ function detectLocale(): Locale {
   }
   const nav = window.navigator.language?.toLowerCase() ?? '';
   const base = nav.split('-')[0];
-  return isLocale(base) ? base : 'fr';
+  return isLocale(base) ? base : base === 'ar' ? 'fr' : 'en';
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
@@ -35,10 +39,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   // the server HTML; we then reconcile to the stored/detected locale after
   // mount. suppressHydrationWarning on <html> covers the lang/dir swap.
   const [locale, setLocaleState] = useState<Locale>('fr');
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const detected = detectLocale();
     if (detected !== locale) setLocaleState(detected);
+    setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -62,7 +68,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   return (
     <I18nContext.Provider
-      value={{ locale, setLocale, t: translations[locale], isRTL: !!meta?.rtl }}
+      value={{ locale, setLocale, t: translations[locale], isRTL: !!meta?.rtl, ready }}
     >
       {children}
     </I18nContext.Provider>

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { pickupConfirmedSenderEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailLang } from '@/lib/email/language';
 import { formatName } from '@/lib/utils';
 
 /**
@@ -143,7 +144,7 @@ export async function POST(req: NextRequest) {
         return name ? formatName(name).split(' ')[0] : null;
       };
 
-      const template = pickupConfirmedSenderEmail({
+      const template = emailTemplates(emailLang(userData?.user)).pickupConfirmedSenderEmail({
         senderFirstName: firstName(intent.sender_id),
         travelerFirstName: firstName(intent.traveler_user_id),
         pickupCity: intent.pickup_city,

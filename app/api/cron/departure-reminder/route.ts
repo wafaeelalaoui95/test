@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { tripDepartureReminderEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { anItem, emailDate, emailLang } from '@/lib/email/language';
 import { formatName } from '@/lib/utils';
 
 /**
@@ -32,17 +33,6 @@ export const dynamic = 'force-dynamic';
 
 // Bounded so one bad day cannot turn into a thousand-email run.
 const MAX_PER_RUN = 100;
-
-// Same list as the other server-side senders: ITEM_CATEGORIES holds
-// translation KEYS, and a cron has no locale to resolve them with.
-const CATEGORY_LABEL: Record<string, string> = {
-  documents: 'Des documents',
-  cles: 'Des clés',
-  vetements: 'Des vêtements',
-  electronique: 'Des appareils électroniques',
-  petits_objets: 'Un colis',
-  otc: 'Des médicaments',
-};
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();
@@ -148,20 +138,17 @@ export async function GET(req: NextRequest) {
         .eq('id', trip.user_id)
         .maybeSingle();
 
-      const template = tripDepartureReminderEmail({
+      const lang = emailLang(userData?.user);
+      const template = emailTemplates(lang).tripDepartureReminderEmail({
         travelerFirstName: profile?.full_name
           ? formatName(profile.full_name).split(' ')[0]
           : null,
         departureCity: trip.departure_city,
         arrivalCity: trip.arrival_city,
-        departureDate: new Intl.DateTimeFormat('fr-FR', {
-          day: 'numeric',
-          month: 'long',
-        }).format(new Date(trip.departure_date)),
+        departureDate: emailDate(trip.departure_date, lang, { day: 'numeric', month: 'long' }),
         flightNumber: trip.flight_number,
         parcels: carried.map((p: any) => ({
-          itemLabel:
-            p.item_title?.trim() || CATEGORY_LABEL[p.item_category] || 'Un colis',
+          itemLabel: anItem(p.item_title, p.item_category, lang),
           senderName: senderName.get(p.sender_id)
             ? formatName(senderName.get(p.sender_id) as string).split(' ')[0]
             : null,

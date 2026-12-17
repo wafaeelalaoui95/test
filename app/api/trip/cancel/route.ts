@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { tripCancelledSenderEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailDate, emailLang, yourItem, type EmailLang } from '@/lib/email/language';
 import {
   releaseBookingFunds,
   RELEASE_COLUMNS,
@@ -66,20 +67,28 @@ const schema = z.object({
 });
 
 /**
- * The reason, as the sender reads it. Emails are French-only (see
- * lib/email/templates.ts) so there is one version of each.
+ * The reason, as the sender reads it, in the language of their emails.
  *
  * Written from the sender's point of view, not the traveller's: they are not
  * interested in a category, they want to know whether this was bad luck or
  * somebody changing their mind, because that is what decides how much they
  * trust the next traveller.
  */
-const REASON_LINE: Record<(typeof REASONS)[number], string> = {
-  flight_cancelled: 'Son vol a été annulé ou déplacé par la compagnie aérienne.',
-  plans_changed: 'Le voyage n’est plus prévu.',
-  no_space: 'Le voyage est maintenu, mais il n’y a plus de place pour transporter quoi que ce soit.',
-  safety_concern: 'Le voyageur ne se sentait pas à l’aise pour transporter ce colis.',
-  other: 'Le voyage n’a finalement pas eu lieu.',
+const REASON_LINE: Record<EmailLang, Record<(typeof REASONS)[number], string>> = {
+  fr: {
+    flight_cancelled: 'Son vol a été annulé ou déplacé par la compagnie aérienne.',
+    plans_changed: 'Le voyage n’est plus prévu.',
+    no_space: 'Le voyage est maintenu, mais il n’y a plus de place pour transporter quoi que ce soit.',
+    safety_concern: 'Le voyageur ne se sentait pas à l’aise pour transporter ce colis.',
+    other: 'Le voyage n’a finalement pas eu lieu.',
+  },
+  en: {
+    flight_cancelled: 'Their flight was cancelled or moved by the airline.',
+    plans_changed: 'The trip is no longer planned.',
+    no_space: 'The trip is going ahead, but there is no longer any space to carry anything.',
+    safety_concern: 'The traveler did not feel comfortable carrying this parcel.',
+    other: 'The trip did not go ahead after all.',
+  },
 };
 
 /**
@@ -102,32 +111,6 @@ type BookingRow = ReleasableBooking & {
   status: string;
   received_confirmed_at: string | null;
 };
-
-// Matches the CATEGORY_LABEL in /api/cron/stale-requests, and for the same
-// reason: ITEM_CATEGORIES holds translation KEYS, and a server route has no
-// locale to resolve them with — 'cles' would reach an inbox as "cles".
-const CATEGORY_LABEL: Record<string, string> = {
-  documents: 'vos documents',
-  cles: 'vos clés',
-  vetements: 'vos vêtements',
-  electronique: 'vos appareils électroniques',
-  petits_objets: 'votre colis',
-  otc: 'vos médicaments',
-};
-
-/**
- * A date for a French email: "3 déc. 2026".
- *
- * Not formatShortDate: that one drops the year, which is right on a card next
- * to today's trips and wrong here — an alternative trip can be months out.
- */
-function emailDate(date: string): string {
-  return new Intl.DateTimeFormat('fr-FR', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(date));
-}
 
 export async function POST(req: NextRequest) {
   const supabase = getServerClient();
@@ -327,9 +310,8 @@ async function tellSender(params: {
   const { booking, trip, travelerFirstName, reason, note, money } = params;
   const admin = getAdminClient();
 
-  const itemLabel = booking.item_title?.trim()
-    ? `« ${booking.item_title.trim()} »`
-    : CATEGORY_LABEL[booking.item_category] || 'votre colis';
+  // For the in-app notification, which is French. The email has its own.
+  const itemLabel = yourItem(booking.item_title, booking.item_category, 'fr');
   const route = `${booking.pickup_city} → ${booking.destination_city}`;
 
   const alternatives = await findAlternativeTrips({
@@ -387,14 +369,15 @@ async function tellSender(params: {
       .eq('id', booking.sender_id)
       .maybeSingle();
 
-    const template = tripCancelledSenderEmail({
+    const lang = emailLang(userData?.user);
+    const template = emailTemplates(lang).tripCancelledSenderEmail({
       senderFirstName: firstName(senderProfile?.full_name),
       travelerFirstName,
-      itemLabel,
+      itemLabel: yourItem(booking.item_title, booking.item_category, lang),
       pickupCity: booking.pickup_city,
       destinationCity: booking.destination_city,
-      departureDate: emailDate(trip.departure_date),
-      reasonLine: REASON_LINE[reason],
+      departureDate: emailDate(trip.departure_date, lang),
+      reasonLine: REASON_LINE[lang][reason],
       note,
       // 'hold_pending' is told as 'released'. We failed to void the hold, but
       // an uncaptured authorisation expires on its own within about a week and
@@ -413,7 +396,7 @@ async function tellSender(params: {
                   : money,
               amountCents: booking.payment_amount ?? 0,
             },
-      alternatives,
+      alternatives: alternatives.map((a) => ({ ...a, departureDate: emailDate(a.departureDate, lang) })),
       searchUrl,
     });
 
@@ -504,7 +487,7 @@ async function findAlternativeTrips(params: {
     travelerFirstName: firstName(nameById.get(t.user_id)),
     departureCity: t.departure_city,
     arrivalCity: t.arrival_city,
-    departureDate: emailDate(t.departure_date),
+    departureDate: t.departure_date as string,
     compensationMin: t.compensation_min,
   }));
 }

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { deliveryAutoClosedEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailLang, yourItem } from '@/lib/email/language';
 import { AUTO_RELEASE_DAYS } from '@/lib/constants';
 import { DISPUTE_SETTLED_FILTER } from '@/lib/disputes';
 import { formatName } from '@/lib/utils';
@@ -159,10 +160,11 @@ export async function GET(req: NextRequest) {
           : Promise.resolve({ data: null }),
       ]);
 
-      const template = deliveryAutoClosedEmail({
+      const lang = emailLang(userData?.user);
+      const template = emailTemplates(lang).deliveryAutoClosedEmail({
         senderFirstName: firstName(senderProfile.data?.full_name),
         travelerFirstName: firstName((travelerProfile as any).data?.full_name),
-        itemLabel: booking.item_title?.trim() ? `« ${booking.item_title.trim()} »` : 'votre colis',
+        itemLabel: yourItem(booking.item_title, null, lang),
         pickupCity: booking.pickup_city,
         destinationCity: booking.destination_city,
         days: AUTO_RELEASE_DAYS,

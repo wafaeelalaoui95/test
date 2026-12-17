@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { winterHolidaysBroadcastEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailLang, type EmailLang } from '@/lib/email/language';
 import { unsubscribeApiUrl, unsubscribePageUrl } from '@/lib/unsubscribe';
 import { formatName } from '@/lib/utils';
 
@@ -25,7 +26,7 @@ export const BROADCAST_KIND = 'winter_holidays';
 const BATCH = 100; // Resend batch limit
 const PAUSE_MS = 600; // Resend allows ~2 requests a second
 
-export type Recipient = { userId: string; email: string; firstName: string | null };
+export type Recipient = { userId: string; email: string; firstName: string | null; lang: EmailLang };
 
 export type Audience = {
   recipients: Recipient[];
@@ -78,13 +79,13 @@ export async function findAudience(admin: SupabaseClient): Promise<Audience> {
     if (!a?.email_confirmed_at) { skipped.unconfirmed++; continue; }
     if (seen.has(email)) continue;
     seen.add(email);
-    recipients.push({ userId: p.id, email, firstName: firstNameOf(p.full_name) });
+    recipients.push({ userId: p.id, email, firstName: firstNameOf(p.full_name), lang: emailLang(a) });
   }
   return { recipients, skipped, migrationReady };
 }
 
 function emailFor(r: Recipient) {
-  const t = winterHolidaysBroadcastEmail({ firstName: r.firstName, unsubscribeUrl: unsubscribePageUrl(r.userId) });
+  const t = emailTemplates(r.lang).winterHolidaysBroadcastEmail({ firstName: r.firstName, unsubscribeUrl: unsubscribePageUrl(r.userId) });
   return {
     from: FROM_EMAIL,
     to: r.email,
@@ -98,9 +99,9 @@ function emailFor(r: Recipient) {
   };
 }
 
-/** The exact e-mail, for the preview in /admin. */
+/** The French version, for the preview in /admin. */
 export function previewEmail(firstName: string | null) {
-  return winterHolidaysBroadcastEmail({ firstName, unsubscribeUrl: '#' });
+  return emailTemplates('fr').winterHolidaysBroadcastEmail({ firstName, unsubscribeUrl: '#' });
 }
 
 /** One copy to one person (the operator's test). */

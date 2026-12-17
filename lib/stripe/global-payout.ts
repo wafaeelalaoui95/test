@@ -4,7 +4,8 @@ import { stripeV2, StripeV2Error, financialAccountId } from './global-api';
 import { GLOBAL_PAYOUTS_ON, GLOBAL_BANK_FEE_CENTS } from './global-countries';
 import { getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { payoutBankRefusedEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailLang } from '@/lib/email/language';
 import { formatName } from '@/lib/utils';
 import type { PayoutResult } from './payout';
 
@@ -484,7 +485,7 @@ async function emailBankRefused(row: any) {
     const { error } = await getResend().emails.send({
       from: FROM_EMAIL,
       to: u.user.email,
-      ...payoutBankRefusedEmail({
+      ...emailTemplates(emailLang(u.user)).payoutBankRefusedEmail({
         firstName: p?.full_name ? formatName(p.full_name).split(' ')[0] : null,
         amountEur: row.send_cents / 100,
       }),

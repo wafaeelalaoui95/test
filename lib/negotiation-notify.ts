@@ -1,6 +1,7 @@
 import { getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { priceNegotiationEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailLang } from '@/lib/email/language';
 import { formatName, travelerNetFromTotal } from '@/lib/utils';
 import { canSenderCounter, canTravelerCounter } from '@/lib/negotiation';
 
@@ -46,7 +47,7 @@ export async function notifyNegotiation(
     if (!to) return;
 
     const total = Number(b.proposed_price);
-    const template = priceNegotiationEmail({
+    const template = emailTemplates(emailLang(userRes?.user)).priceNegotiationEmail({
       kind,
       recipientFirstName: first(recipientId),
       otherFirstName: first(otherId),

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
-import { requestDateReachedEmail } from '@/lib/email/templates';
+import { emailTemplates } from '@/lib/email';
+import { emailLang, yourItem } from '@/lib/email/language';
 import { formatName } from '@/lib/utils';
 
 /**
@@ -25,19 +26,6 @@ export const dynamic = 'force-dynamic';
 
 // Bounded so one bad day cannot turn into a thousand-email run.
 const MAX_PER_RUN = 100;
-
-// ITEM_CATEGORIES carries translation KEYS, and a cron has no locale context to
-// resolve them with — `cat.value` is the slug ('cles'), which would put
-// "cles" in someone's inbox. Emails are French-only, so the French words live
-// here, ready to drop into a sentence.
-const CATEGORY_LABEL: Record<string, string> = {
-  documents: 'vos documents',
-  cles: 'vos clés',
-  vetements: 'vos vêtements',
-  electronique: 'vos appareils électroniques',
-  petits_objets: 'votre colis',
-  otc: 'vos médicaments',
-};
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();
@@ -115,16 +103,14 @@ export async function GET(req: NextRequest) {
         .eq('id', request.user_id)
         .maybeSingle();
 
-      const template = requestDateReachedEmail({
+      const lang = emailLang(userData?.user);
+      const template = emailTemplates(lang).requestDateReachedEmail({
         senderFirstName: profile?.full_name
           ? formatName(profile.full_name).split(' ')[0]
           : null,
         // The sender's own words when they gave any, so the subject line names
         // the thing they remember rather than a category.
-        // Their own words go in guillemets: « Livres ».
-        itemLabel: request.item_title?.trim()
-          ? `« ${request.item_title.trim()} »`
-          : CATEGORY_LABEL[request.item_category] || 'votre colis',
+        itemLabel: yourItem(request.item_title, request.item_category, lang),
         pickupCity: request.pickup_city,
         destinationCity: request.destination_city,
         budget: request.budget,
