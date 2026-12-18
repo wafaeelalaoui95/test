@@ -11,17 +11,30 @@ import { useI18n } from '@/lib/i18n/context';
 import { contestCopy, contestDate, contestPrize } from '@/lib/i18n/contest-copy';
 import { useAuth } from '@/lib/supabase/auth-provider';
 import { CONTEST, contestPhase, type ContestPhase, type ContestStatus } from '@/lib/contest';
+import { readUtm } from '@/lib/utm';
+import { trackConversion } from '@/lib/meta/client';
+import type { MetaEvent } from '@/lib/meta/shared';
 
 const action =
   'inline-flex w-full sm:w-auto items-center justify-center gap-2.5 h-14 px-8 rounded-full bg-cream-50 text-ink-600 text-[17px] font-bold transition-colors hover:bg-lavender-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-300 focus-visible:ring-offset-2 focus-visible:ring-offset-lavender-600';
 
 const textLink = 'font-semibold text-cream-50 underline underline-offset-4';
 
-/** Records the entry if there is a trip for it, and says where things stand. */
+/**
+ * Records the entry if there is a trip for it, and says where things stand.
+ * The call that records it gets `newEntry` back: the Meta conversion, sent
+ * through the Pixel with the id the server used (lib/meta).
+ */
 async function callContest(): Promise<ContestStatus> {
-  const res = await fetch('/api/contest/enter', { method: 'POST', keepalive: true });
-  const data = await res.json();
+  const res = await fetch('/api/contest/enter', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ utm: readUtm() }),
+    keepalive: true,
+  });
+  const data = (await res.json()) as ContestStatus & { newEntry?: MetaEvent; error?: string };
   if (!res.ok) throw new Error(data?.error);
+  if (data.newEntry) trackConversion(data.newEntry);
   return data;
 }
 

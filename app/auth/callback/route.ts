@@ -1,7 +1,36 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getServerClient } from '@/lib/supabase/server';
-import type { EmailOtpType } from '@supabase/supabase-js';
+import type { EmailOtpType, User } from '@supabase/supabase-js';
+import { PENDING_COOKIE } from '@/lib/meta/shared';
+import {
+  justRegistered,
+  registrationEvent,
+  requestHasAdConsent,
+  sendServerEvent,
+} from '@/lib/meta/server';
+
+/**
+ * Goes on to `next`. When this link just confirmed a new account, that is the
+ * registration: reported to Meta (Conversions API) and left in a short cookie
+ * for the browser to send through the Pixel with the same id (lib/meta). Only
+ * with the advertising consent of THIS browser: the email may be opened on
+ * another device, which then counts nothing.
+ */
+async function finish(url: string, user: User | null, type: string | null) {
+  const res = NextResponse.redirect(url);
+  if (!user || type === 'recovery' || type === 'email_change' || !justRegistered(user)) return res;
+  if (!requestHasAdConsent()) return res;
+  const ev = registrationEvent(user);
+  await sendServerEvent(ev, user.id);
+  res.cookies.set(PENDING_COOKIE, JSON.stringify([ev]), {
+    path: '/',
+    maxAge: 600,
+    sameSite: 'lax',
+    secure: url.startsWith('https:'),
+  });
+  return res;
+}
 
 /**
  * Handles the auth callback from magic-link emails & OAuth providers.
@@ -34,18 +63,18 @@ export async function GET(request: NextRequest) {
 
   if (tokenHash && type) {
     const supabase = getServerClient();
-    const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+    const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
     if (!error) {
-      return NextResponse.redirect(`${origin}${next}`);
+      return finish(`${origin}${next}`, data.user, type);
     }
     console.error('[auth/callback] verifyOtp failed:', error.message);
   }
 
   if (code) {
     const supabase = getServerClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      return NextResponse.redirect(`${origin}${next}`);
+      return finish(`${origin}${next}`, data.user, null);
     }
     console.error('[auth/callback] exchangeCodeForSession failed:', error.message);
   }
