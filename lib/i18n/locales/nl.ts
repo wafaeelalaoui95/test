@@ -540,6 +540,8 @@ export const nl: Translations = {
   space_bag_size: "tot 1,5 kg",
   verif_trusted: "Betrouwbaar lid",
   verif_id: "Identiteit geverifieerd",
+  verif_pending: "Identiteit gecontroleerd vóór acceptatie",
+  verif_pending_hint: "Jibly controleert het identiteitsbewijs + een selfie voordat deze persoon je pakket kan accepteren. Zonder deze controle kan de boeking niet worden bevestigd.",
   verif_email: "E-mail bevestigd",
   verif_none: "Niet geverifieerd",
   footer_tagline: "Een community van geverifieerde reizigers, op jouw routes.",

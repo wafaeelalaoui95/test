@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowRight, Plane, Calendar, MapPin } from 'lucide-react';
-import { VerificationBadge } from '@/components/ui/Badge';
+import { TravellerVerificationBadge } from '@/components/ui/Badge';
 import { cityDisplayName } from '@/lib/countries';
 import { nameInitial, displayName, priceBreakdown, formatEuros } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/context';
@@ -86,8 +86,8 @@ export function TripCard({ trip, delay, t }: { trip: TripWithProfile; delay: num
               <span className="font-semibold text-ink-600 truncate max-w-full text-[14px] tracking-[-0.005em]">
                 {name || '-'}
               </span>
-              {trip.profile?.verification_level && (
-                <VerificationBadge level={trip.profile.verification_level} />
+              {trip.profile && (
+                <TravellerVerificationBadge level={trip.profile.verification_level} />
               )}
             </div>
             {/* Rating and trip count hidden until they are real. Neither
