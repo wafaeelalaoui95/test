@@ -22,6 +22,9 @@ import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 // city of departure (Fès → Agadir by CTM or a friend). Across France, Lille to
 // Marseille is not "nearby" in the same sense.
 //
+// A parcel that already has a traveller on it (offer, negotiation, chat or
+// booking) gets no alert: see alreadyEngaged().
+//
 // "Late" = exact route, but the trip leaves up to LATE_WINDOW_DAYS after the
 // sender's date. The email says so and lets them decide whether it can wait.
 
@@ -64,6 +67,54 @@ async function alreadyEmailed(admin: SupabaseClient, requestIds: string[]): Prom
   return new Set((data ?? []).map((a: any) => a.request_id));
 }
 
+/**
+ * Which of these parcels already have a traveller on them: a booking, an offer
+ * or a negotiation (any booking_intent not cancelled), and with it a chat.
+ * shipping_requests.status stays 'pending' until a booking is accepted, so the
+ * status alone would pitch another traveller to a sender already talking to one.
+ *
+ * Matched on the parcel itself, and also on the sender + same route: a sender
+ * who booked straight from a traveller's profile has a booking with no
+ * shipping_request_id, while their posted parcel is still open.
+ * Throws when the check fails, so a database error never sends a wrong email.
+ */
+async function alreadyEngaged(
+  admin: SupabaseClient,
+  requests: {
+    id: string;
+    user_id: string;
+    pickup_city: string | null;
+    destination_city: string | null;
+    created_at: string;
+  }[]
+): Promise<Set<string>> {
+  if (!requests.length) return new Set();
+  const { data, error } = await admin
+    .from('booking_intents')
+    .select('sender_id, shipping_request_id, pickup_city, destination_city, created_at, received_confirmed_at')
+    .in('sender_id', [...new Set(requests.map((r) => r.user_id))])
+    .neq('status', 'cancelled');
+  if (error) throw new Error(`[match-alerts] engaged check failed: ${error.message}`);
+  const intents = data ?? [];
+  return new Set(
+    requests
+      .filter((r) =>
+        intents.some(
+          (i: any) =>
+            i.shipping_request_id === r.id ||
+            (i.sender_id === r.user_id &&
+              sameText(i.pickup_city, r.pickup_city) &&
+              sameText(i.destination_city, r.destination_city) &&
+              // Only one started since this parcel was posted and not yet
+              // delivered: a regular sender's past trips must not block it.
+              Date.parse(i.created_at) >= Date.parse(r.created_at) &&
+              !i.received_confirmed_at)
+        )
+      )
+      .map((r) => r.id)
+  );
+}
+
 export async function queueMatchAlertsForTrip(
   admin: SupabaseClient,
   tripId: string
@@ -84,7 +135,7 @@ export async function queueMatchAlertsForTrip(
   // out of one query.
   let query = admin
     .from('shipping_requests')
-    .select('id, user_id, pickup_country, pickup_city, item_category')
+    .select('id, user_id, pickup_country, pickup_city, destination_city, item_category, created_at')
     .eq('destination_city', trip.arrival_city)
     .eq('status', 'pending')
     .gte('desired_delivery_date', trip.departure_date)
@@ -102,7 +153,7 @@ export async function queueMatchAlertsForTrip(
   // when the email is built, so nothing extra needs storing.
   const { data: late } = await admin
     .from('shipping_requests')
-    .select('id, user_id, pickup_country, pickup_city, item_category')
+    .select('id, user_id, pickup_country, pickup_city, destination_city, item_category, created_at')
     .eq('destination_city', trip.arrival_city)
     .eq('pickup_city', trip.departure_city)
     .eq('status', 'pending')
@@ -117,8 +168,10 @@ export async function queueMatchAlertsForTrip(
     : null;
 
   let emailed: Set<string>;
+  let engaged: Set<string>;
   try {
     emailed = await alreadyEmailed(admin, requests.map((r: any) => r.id));
+    engaged = await alreadyEngaged(admin, requests as any[]);
   } catch (e: any) {
     console.error(e?.message);
     return { queued: 0 };
@@ -126,6 +179,8 @@ export async function queueMatchAlertsForTrip(
 
   const rows = requests
     .filter((r: any) => !emailed.has(r.id))
+    // Already talking to (or booked with) a traveller: don't pitch another one.
+    .filter((r: any) => !engaged.has(r.id))
     // A traveller who said "documents only" should not be pitched for keys.
     .filter((r: any) => !accepted || accepted.includes(r.item_category))
     .map((r: any) => ({
@@ -188,7 +243,7 @@ export async function buildMatchAlert(admin: SupabaseClient, alert: any) {
       .maybeSingle(),
     admin
       .from('shipping_requests')
-      .select('id, user_id, item_title, item_description, pickup_city, destination_city, desired_delivery_date, status')
+      .select('id, user_id, item_title, item_description, pickup_city, destination_city, desired_delivery_date, status, created_at')
       .eq('id', alert.request_id)
       .maybeSingle(),
   ]);
@@ -238,6 +293,13 @@ export async function buildMatchAlert(admin: SupabaseClient, alert: any) {
     trip: `${trip.departure_city} → ${trip.arrival_city} · ${trip.departure_date}`,
     request: `${request.pickup_city} → ${request.destination_city} · avant le ${request.desired_delivery_date}`,
     template,
+    requestRow: {
+      id: request.id as string,
+      user_id: request.user_id as string,
+      pickup_city: request.pickup_city as string | null,
+      destination_city: request.destination_city as string | null,
+      created_at: request.created_at as string,
+    },
   };
 }
 
@@ -260,13 +322,17 @@ export async function sendMatchAlert(
   if (!alert.toEmail) return { ok: false, reason: 'no_email' };
 
   let emailed: Set<string>;
+  let engaged: Set<string>;
   try {
     emailed = await alreadyEmailed(admin, [row.request_id]);
+    engaged = await alreadyEngaged(admin, [alert.requestRow]);
   } catch (e: any) {
     console.error(e?.message);
     return { ok: false, reason: 'send_failed' };
   }
-  if (emailed.size || alert.daysLate > LATE_WINDOW_DAYS) {
+  // Checked again here, not only when queued: the sender may have started a
+  // chat with a traveller between the queueing and this send.
+  if (emailed.size || engaged.size || alert.daysLate > LATE_WINDOW_DAYS) {
     await admin
       .from('trip_match_alerts')
       .update({ status: 'dismissed', decided_at: new Date().toISOString() })
