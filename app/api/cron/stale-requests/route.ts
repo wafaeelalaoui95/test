@@ -3,7 +3,7 @@ import { getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 import { emailTemplates } from '@/lib/email';
 import { emailLang, yourItem } from '@/lib/email/language';
-import { formatName } from '@/lib/utils';
+import { firstName as personFirstName } from '@/lib/utils';
 
 /**
  * GET /api/cron/stale-requests
@@ -106,7 +106,7 @@ export async function GET(req: NextRequest) {
       const lang = emailLang(userData?.user);
       const template = emailTemplates(lang).requestDateReachedEmail({
         senderFirstName: profile?.full_name
-          ? formatName(profile.full_name).split(' ')[0]
+          ? personFirstName(profile.full_name)
           : null,
         // The sender's own words when they gave any, so the subject line names
         // the thing they remember rather than a category.

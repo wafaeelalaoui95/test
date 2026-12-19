@@ -66,7 +66,45 @@ export function nameInitial(name: string | null | undefined): string {
   if (!name) return '·';
   const trimmed = name.trim();
   if (!trimmed) return '·';
-  return trimmed.charAt(0).toUpperCase();
+  // Initial of the first name, not of a leading family-name particle
+  // ("El Fathi Wafae" → "W", not "E").
+  const first = splitName(formatName(trimmed)).first;
+  return (first || trimmed).charAt(0).toUpperCase();
+}
+
+/**
+ * Particles that start a family name (Maghreb and Arabic names mostly).
+ * When a name STARTS with one of these, it was typed family name first
+ * ("El Alaoui Wafae", "Ben Salah Amine"), so the first name is the last word.
+ */
+const SURNAME_PARTICLES = new Set([
+  'el', 'al', 'ben', 'bel', 'bou', 'bin', 'ibn', 'ait', 'aït', 'ould', 'abou', 'abu',
+]);
+
+function startsWithParticle(word: string): boolean {
+  const lower = word.toLowerCase();
+  if (SURNAME_PARTICLES.has(lower)) return true;
+  // Hyphenated forms: "El-Alaoui", "Ben-Salah", "Aït-Ali".
+  const head = lower.split('-')[0];
+  return lower.includes('-') && SURNAME_PARTICLES.has(head);
+}
+
+/**
+ * First name only, for greetings and "{name} accepted": "El Alaoui Wafae" →
+ * "Wafae", "Wafae El Alaoui" → "Wafae". Use this, never split(' ')[0].
+ */
+export function firstName(name: string | null | undefined): string {
+  return splitName(formatName(name)).first;
+}
+
+/** First name and the family name, from one free-text full name. */
+function splitName(formatted: string): { first: string; family: string } {
+  const parts = formatted.split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return { first: parts[0] ?? '', family: '' };
+  if (startsWithParticle(parts[0])) {
+    return { first: parts[parts.length - 1], family: parts.slice(0, -1).join(' ') };
+  }
+  return { first: parts[0], family: parts.slice(1).join(' ') };
 }
 
 /**
@@ -84,16 +122,13 @@ export function nameInitial(name: string | null | undefined): string {
 export function displayName(name: string | null | undefined): string {
   const formatted = formatName(name);
   if (!formatted) return '';
-  const parts = formatted.split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) return parts[0] ?? '';
-  // First name as-is, then ONE single initial from whatever follows.
-  // For names with particles ("Wafae El Alaoui"), the initial comes from the
-  // first non-first-name word — typically the family-name particle "E." which
-  // is short and readable. We deliberately don't show every initial ("E. A.")
-  // because that gives away too much identity for online searches.
-  const first = parts[0];
-  const initial = parts[1].charAt(0).toUpperCase();
-  return `${first} ${initial}.`;
+  // First name, then ONE single initial of the family name. A name typed
+  // family name first ("El Alaoui Wafae") still shows the first name:
+  // "Wafae E.", never "El A.". We deliberately don't show every initial
+  // ("E. A.") because that gives away too much identity for online searches.
+  const { first, family } = splitName(formatted);
+  if (!family) return first;
+  return `${first} ${family.charAt(0).toUpperCase()}.`;
 }
 /**
  * Jibly fee model.

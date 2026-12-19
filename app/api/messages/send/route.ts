@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient, getServerClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 import { emailLang, type EmailLang } from '@/lib/email/language';
-import { formatName } from '@/lib/utils';
+import { firstName as personFirstName } from '@/lib/utils';
 import { savedLocale, wroteToYou } from '@/lib/i18n/notification-copy';
 import { sendPush } from '@/lib/push/send';
 
@@ -156,7 +156,7 @@ async function pushMessage(params: {
       .select('full_name')
       .eq('id', params.senderId)
       .maybeSingle();
-    const name = data?.full_name ? formatName(data.full_name).split(' ')[0] : '';
+    const name = data?.full_name ? personFirstName(data.full_name) : '';
     const { data: recipient } = await getAdminClient().auth.admin.getUserById(params.recipientId);
     await sendPush(params.recipientId, {
       title: wroteToYou(name, savedLocale(recipient?.user)),
@@ -227,7 +227,7 @@ async function sendNotificationEmail(params: {
     // app/api/notify/route.ts.
     const senderFirstName =
       (senderProfile?.full_name
-        ? formatName(senderProfile.full_name).split(' ')[0]
+        ? personFirstName(senderProfile.full_name)
         : '') || (lang === 'fr' ? 'Quelqu’un' : 'Someone');
 
     // Pick a deep link to the booking. The user lands on /me which is

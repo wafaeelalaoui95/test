@@ -52,7 +52,7 @@ import type {
   TripCancellationReason,
 } from '@/lib/supabase/queries';
 import { ITEM_CATEGORIES, SPACE_OPTIONS, AUTO_RELEASE_DAYS } from '@/lib/constants';
-import { formatShortDate, nameInitial, formatEuros, travelerNetFromTotal, acceptedCategories } from '@/lib/utils';
+import { formatShortDate, nameInitial, displayName, formatEuros, travelerNetFromTotal, acceptedCategories } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/context';
 import { cityDisplayName } from '@/lib/countries';
 import { useAuth } from '@/lib/supabase/auth-provider';
@@ -111,13 +111,7 @@ function titleCaseName(name: string | null | undefined): string {
 // drown the UI in full names. Example: "wafae el alaoui" → "Wafae E.".
 // If the input has only one token, returns just that token title-cased.
 function shortName(name: string | null | undefined): string {
-  if (!name) return '';
-  const tokens = name.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return '';
-  if (tokens.length === 1) return titleCaseName(tokens[0]);
-  const first = titleCaseName(tokens[0]);
-  const lastInitial = tokens[tokens.length - 1].charAt(0).toUpperCase();
-  return `${first} ${lastInitial}.`;
+  return displayName(name);
 }
 
 

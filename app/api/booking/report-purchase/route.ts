@@ -3,7 +3,7 @@ import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 import { emailTemplates } from '@/lib/email';
 import { emailLang } from '@/lib/email/language';
-import { formatName } from '@/lib/utils';
+import { firstName as personFirstName } from '@/lib/utils';
 import { isPurchase, purchaseBudgetCents } from '@/lib/purchase';
 
 /**
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
         .in('id', [b.sender_id, user.id]);
       const firstName = (id: string) => {
         const name = profiles?.find((p) => p.id === id)?.full_name;
-        return name ? formatName(name).split(' ')[0] : null;
+        return name ? personFirstName(name) : null;
       };
       const template = emailTemplates(emailLang(userData?.user)).purchaseReportedSenderEmail({
         senderFirstName: firstName(b.sender_id),

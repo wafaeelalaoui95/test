@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Loader2, Plane, ArrowRight } from 'lucide-react';
 import { ITEM_CATEGORIES } from '@/lib/constants';
-import { formatEuros, formatShortDate, formatName } from '@/lib/utils';
+import { formatEuros, formatShortDate, firstName as personFirstName } from '@/lib/utils';
 import { cityDisplayName } from '@/lib/countries';
 import { useI18n } from '@/lib/i18n/context';
 import { browser } from '@/lib/supabase/queries';
@@ -63,7 +63,7 @@ export function CancelledBookingPanel({
 
   const cat = ITEM_CATEGORIES.find((c) => c.value === (booking.item_category as ItemCategory));
   const travelerName = booking.traveler_profile?.full_name
-    ? formatName(booking.traveler_profile.full_name).split(' ')[0]
+    ? personFirstName(booking.traveler_profile.full_name)
     : t.me2_role_traveler;
   const reason = booking.cancellation_reason ?? null;
   const tripWasCancelled = !!reason && TRIP_REASONS.has(reason);

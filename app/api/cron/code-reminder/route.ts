@@ -3,7 +3,7 @@ import { getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 import { emailTemplates } from '@/lib/email';
 import { emailLang } from '@/lib/email/language';
-import { formatName } from '@/lib/utils';
+import { firstName as personFirstName } from '@/lib/utils';
 
 /**
  * GET /api/cron/code-reminder
@@ -131,7 +131,7 @@ export async function GET(req: NextRequest) {
       const firstName = (id: string | null) => {
         if (!id) return null;
         const name = profiles?.find((p) => p.id === id)?.full_name;
-        return name ? formatName(name).split(' ')[0] : null;
+        return name ? personFirstName(name) : null;
       };
 
       const template = emailTemplates(emailLang(userData?.user)).codeHandoverReminderEmail({

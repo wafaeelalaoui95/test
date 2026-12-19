@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { ITEM_CATEGORIES } from '@/lib/constants';
-import { formatEuros, formatShortDate, formatName } from '@/lib/utils';
+import { formatEuros, formatShortDate, firstName as personFirstName } from '@/lib/utils';
 import { cityDisplayName } from '@/lib/countries';
 import { useI18n } from '@/lib/i18n/context';
 import { browser } from '@/lib/supabase/queries';
@@ -171,7 +171,7 @@ export function CancelTripModal({
                     (c) => c.value === (p.item_category as ItemCategory)
                   );
                   const senderName = p.sender_profile?.full_name
-                    ? formatName(p.sender_profile.full_name).split(' ')[0]
+                    ? personFirstName(p.sender_profile.full_name)
                     : t.me2_role_sender_lc;
                   return (
                     <div key={p.id} className="flex items-center gap-1.5 text-[13px]">

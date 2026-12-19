@@ -3,7 +3,7 @@ import { getAdminClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 import { emailTemplates } from '@/lib/email';
 import { anItem, emailDate, emailLang } from '@/lib/email/language';
-import { formatName } from '@/lib/utils';
+import { firstName as personFirstName } from '@/lib/utils';
 
 /**
  * GET /api/cron/departure-reminder
@@ -141,7 +141,7 @@ export async function GET(req: NextRequest) {
       const lang = emailLang(userData?.user);
       const template = emailTemplates(lang).tripDepartureReminderEmail({
         travelerFirstName: profile?.full_name
-          ? formatName(profile.full_name).split(' ')[0]
+          ? personFirstName(profile.full_name)
           : null,
         departureCity: trip.departure_city,
         arrivalCity: trip.arrival_city,
@@ -150,7 +150,7 @@ export async function GET(req: NextRequest) {
         parcels: carried.map((p: any) => ({
           itemLabel: anItem(p.item_title, p.item_category, lang),
           senderName: senderName.get(p.sender_id)
-            ? formatName(senderName.get(p.sender_id) as string).split(' ')[0]
+            ? personFirstName(senderName.get(p.sender_id) as string)
             : null,
           pickupCity: p.pickup_city,
           collected: !!p.pickup_confirmed_at,
