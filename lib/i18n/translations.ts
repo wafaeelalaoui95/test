@@ -640,8 +640,6 @@ export type Translations = {
   // Verification
   verif_trusted: string;
   verif_id: string;
-  verif_pending: string;
-  verif_pending_hint: string;
   verif_email: string;
   verif_none: string;
 
@@ -2104,8 +2102,6 @@ export const translations: Record<Locale, Translations> = {
 
     verif_trusted: 'Membre de confiance',
     verif_id: 'Identité vérifiée',
-    verif_pending: 'Identité vérifiée avant d\'accepter',
-    verif_pending_hint: 'Jibly vérifie sa pièce d\'identité + un selfie avant qu\'il / elle puisse accepter votre colis. Sans cette vérification, la réservation ne peut pas être confirmée.',
     verif_email: 'Email confirmé',
     verif_none: 'Non vérifié',
 
@@ -3557,8 +3553,6 @@ export const translations: Record<Locale, Translations> = {
 
     verif_trusted: 'Trusted member',
     verif_id: 'Verified identity',
-    verif_pending: 'ID checked before accepting',
-    verif_pending_hint: 'Jibly checks their ID document + a selfie before they can accept your parcel. Without this check, the booking cannot be confirmed.',
     verif_email: 'Email confirmed',
     verif_none: 'Not verified',
 

@@ -540,8 +540,6 @@ export const ar: Translations = {
   space_bag_size: "حتى 1,5 كغ",
   verif_trusted: "عضو موثوق",
   verif_id: "هوية موثَّقة",
-  verif_pending: "يتم التحقق من الهوية قبل القبول",
-  verif_pending_hint: "تتحقق Jibly من وثيقة الهوية وصورة سيلفي قبل أن يتمكن المسافر من قبول طردك. بدون هذا التحقق، لا يمكن تأكيد الحجز.",
   verif_email: "البريد الإلكتروني مؤكَّد",
   verif_none: "غير موثَّق",
   footer_tagline: "مجتمع من المسافرين الموثَّقين، على طرقكم.",

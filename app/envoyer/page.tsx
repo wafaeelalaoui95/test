@@ -1090,19 +1090,8 @@ function TripBookableCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 text-[14px] flex-wrap">
             <span className="font-semibold text-ink-600">{name}</span>
-            {verified ? (
+            {verified && (
               <ShieldCheck className="w-3.5 h-3.5 text-mint-500" strokeWidth={2.5} />
-            ) : (
-              // Not verified yet: a traveller verifies when accepting a first
-              // parcel, and no booking can be confirmed before that. Say so,
-              // rather than leave the sender wondering.
-              <span
-                className="inline-flex items-center gap-1 text-[11px] text-ink-400"
-                title={t.verif_pending_hint}
-              >
-                <ShieldCheck className="w-3 h-3" strokeWidth={2} />
-                {t.verif_pending}
-              </span>
             )}
             {/* Rating hidden until it is computed from reviews — see
                 ProfileClient. The `> 0` guard was not enough: a seeded score

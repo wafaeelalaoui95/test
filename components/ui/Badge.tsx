@@ -59,24 +59,3 @@ export function VerificationBadge({ level }: { level: VerificationLevel }) {
       return null;
   }
 }
-
-/**
- * Badge for a TRAVELLER, seen by a sender. A traveller only has to verify
- * their identity when they accept a first parcel, so a new one shows no
- * verified badge yet. Instead of nothing, tell the sender what is guaranteed:
- * the database refuses to confirm a booking whose traveller has no verified
- * identity (booking_intents_accept_requires_identity trigger).
- */
-export function TravellerVerificationBadge({ level }: { level: VerificationLevel | null | undefined }) {
-  const { t } = useI18n();
-  if (level === 'trusted' || level === 'id_verified') {
-    return <VerificationBadge level={level} />;
-  }
-  return (
-    <span title={t.verif_pending_hint}>
-      <Badge variant="ink" icon={<ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />}>
-        {t.verif_pending}
-      </Badge>
-    </span>
-  );
-}

@@ -540,8 +540,6 @@ export const it: Translations = {
   space_bag_size: "fino a 1,5 kg",
   verif_trusted: "Membro di fiducia",
   verif_id: "Identità verificata",
-  verif_pending: "Identità verificata prima di accettare",
-  verif_pending_hint: "Jibly verifica il documento d'identità + un selfie prima che possa accettare il tuo pacco. Senza questa verifica, la prenotazione non può essere confermata.",
   verif_email: "Email confermata",
   verif_none: "Non verificato",
   footer_tagline: "Una community di viaggiatori verificati, sulle Sue tratte.",

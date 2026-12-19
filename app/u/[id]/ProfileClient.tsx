@@ -390,26 +390,12 @@ export function ProfileClient({
               {t.prof_verifications}
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {/* Not verified yet: travellers verify when accepting a first
-                  parcel, and no booking is confirmed before that. A greyed
-                  "Identité vérifiée" read as a warning; say what is
-                  guaranteed instead. */}
-              {isIdentityVerified ? (
-                <TrustBadge
-                  done
-                  icon={BadgeCheck}
-                  label={t.prof_identity_verified}
-                  hint={t.prof_identity_verified_hint}
-                />
-              ) : (
-                <TrustBadge
-                  done
-                  neutral
-                  icon={ShieldCheck}
-                  label={t.verif_pending}
-                  hint={t.prof_identity_verified_hint}
-                />
-              )}
+              <TrustBadge
+                done={isIdentityVerified}
+                icon={BadgeCheck}
+                label={t.prof_identity_verified}
+                hint={t.prof_identity_verified_hint}
+              />
               <TrustBadge
                 done={isEmailVerified}
                 icon={Mail}
