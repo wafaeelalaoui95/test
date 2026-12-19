@@ -12,7 +12,6 @@ import { useI18n } from '@/lib/i18n/context';
 import { userMessage } from '@/lib/user-error';
 import { formatName } from '@/lib/utils';
 import { readUtm } from '@/lib/utm';
-import { reportConversion } from '@/lib/meta/client';
 
 // Where to go once signed up (?next=/concours). Internal paths only.
 function nextPath(): string {
@@ -50,14 +49,7 @@ export default function SignupPage() {
             // signup_source: the campaign link they arrived by, if any
             // (lib/utm.ts) — what the admin's "Campagnes" section counts.
             // ui_locale: the language of their emails (lib/email/language.ts).
-            // signup_context: 'giveaway' when they came from /concours, for the
-            // Meta conversion (lib/meta). Nothing on screen changes.
-            data: {
-              full_name: formatName(fullName),
-              signup_source: readUtm(),
-              signup_context: nextPath() === '/concours' ? 'giveaway' : 'regular',
-              ui_locale: locale,
-            },
+            data: { full_name: formatName(fullName), signup_source: readUtm(), ui_locale: locale },
             emailRedirectTo: `${window.location.origin}/auth/callback?next=${nextPath()}`,
           },
         }),
@@ -81,9 +73,7 @@ export default function SignupPage() {
       }
 
       if (data.session) {
-        // Auto-confirmed (email confirmation disabled in Supabase settings).
-        // Otherwise the registration completes in /auth/callback.
-        reportConversion('CompleteRegistration');
+        // Auto-confirmed (email confirmation disabled in Supabase settings)
         router.push(nextPath());
         router.refresh();
       } else {

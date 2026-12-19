@@ -24,7 +24,6 @@ import { CountryCityPicker } from '@/components/ui/CountryCityPicker';
 import { useIdentityGate, IdentityReminder } from '@/components/IdentityGate';
 import { PayoutReminder, PayoutCountriesNotice } from '@/components/PayoutSetup';
 import { ContestEntered, ContestPublishNotice } from '@/components/ContestEntry';
-import { reportConversion } from '@/lib/meta/client';
 import { NearbyCitiesOption } from '@/components/NearbyCitiesOption';
 import {
   ITEM_CATEGORIES,
@@ -330,7 +329,6 @@ export default function VoyagerPage() {
     setSubmitting(true);
     try {
       const legs: Leg[] = hasReturn ? ['out', 'ret'] : ['out'];
-      let firstTripId: string | null = null;
       for (const leg of legs) {
         const trip = await browser.createTrip({
           user_id: user.id,
@@ -349,7 +347,6 @@ export default function VoyagerPage() {
         // this corridor. Nothing is emailed here — the operator reviews each
         // one on /admin. Fire-and-forget: a failure must not undo a published trip.
         if (trip?.id) {
-          firstTripId ??= trip.id;
           fetch('/api/trip/announce', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -359,8 +356,6 @@ export default function VoyagerPage() {
       }
       // Trip published — clear the saved draft so it doesn't resurface.
       try { window.localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
-      // Meta conversion, once per publication (a return trip counts once).
-      if (firstTripId) reportConversion('TripPublished', { tripId: firstTripId });
       setSubmitted(true);
       // The publish button is far down the page: show the confirmation, not the footer.
       window.scrollTo(0, 0);

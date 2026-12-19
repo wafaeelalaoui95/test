@@ -11,8 +11,6 @@ import { LocaleSync } from '@/components/LocaleSync';
 import { getSiteUrl } from '@/lib/site-url';
 import { SHARE_IMAGE } from '@/lib/seo';
 import { UtmCapture } from '@/components/UtmCapture';
-import { MetaPixel } from '@/components/MetaPixel';
-import { CookieConsent } from '@/components/CookieConsent';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import { NativeApp } from '@/components/NativeApp';
 
@@ -82,9 +80,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <main className="relative">{children}</main>
               <Footer />
             </MessagingProvider>
-            {/* Meta Pixel: nothing loads before consent (lib/meta). */}
-            <CookieConsent />
-            <MetaPixel />
           </AuthProvider>
         </I18nProvider>
         <Analytics />

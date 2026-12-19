@@ -7,7 +7,6 @@ import { useI18n } from '@/lib/i18n/context';
 import { ROUTE_PAGES } from '@/lib/route-pages';
 import { GUIDES, guideLabel } from '@/lib/guides';
 import { frOrEn } from '@/lib/i18n/translations';
-import { CookieSettingsLink } from '@/components/CookieConsent';
 
 export function Footer() {
   const { t, locale } = useI18n();
@@ -64,7 +63,6 @@ export function Footer() {
               <li><Link href="/cgu" className="hover:text-ink-600 transition-colors">{t.footer_terms}</Link></li>
               <li><Link href="/confidentialite" className="hover:text-ink-600 transition-colors">{t.footer_privacy}</Link></li>
               <li><Link href="/annulation-remboursement" className="hover:text-ink-600 transition-colors">{t.footer_refund}</Link></li>
-              <CookieSettingsLink className="hover:text-ink-600 transition-colors" />
             </ul>
           </div>
 

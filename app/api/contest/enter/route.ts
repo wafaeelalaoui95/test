@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { CONTEST, contestPhase } from '@/lib/contest';
-import { metaEventId, type MetaEvent } from '@/lib/meta/shared';
-import { personParams, sendServerEvent } from '@/lib/meta/server';
 
 /**
  * POST /api/contest/enter — this person's place in the contest.
@@ -16,21 +14,17 @@ import { personParams, sendServerEvent } from '@/lib/meta/server';
  * The browser never says which trip counts: the server finds one published
  * during the contest, any route, any future date. One entry per account, by
  * unique index.
- *
- * The call that records the entry also reports it to Meta (Conversions API)
- * and returns it as `newEntry`, for the browser to send through the Pixel
- * with the same id. Only that call: an entry already there returns none.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 type Admin = ReturnType<typeof getAdminClient>;
 
-async function currentUser() {
+async function currentUserId(): Promise<string | null> {
   const {
     data: { user },
   } = await getServerClient().auth.getUser();
-  return user;
+  return user?.id ?? null;
 }
 
 async function findEntry(admin: Admin, userId: string) {
@@ -64,10 +58,9 @@ function serverError(where: string, message: string) {
   return NextResponse.json({ error: 'server_error' }, { status: 500 });
 }
 
-export async function POST(req: Request) {
-  const user = await currentUser();
-  const userId = user?.id;
-  if (!user || !userId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+export async function POST() {
+  const userId = await currentUserId();
+  if (!userId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
   const admin = getAdminClient();
   const entry = await findEntry(admin, userId);
@@ -90,21 +83,5 @@ export async function POST(req: Request) {
   });
   // 23505: recorded meanwhile by another tab. The entry exists.
   if (error && error.code !== '23505') return serverError('insert', error.message);
-  if (error) return NextResponse.json({ entered: true, trip: toTrip(trip.data) });
-
-  // Recorded by this call: the giveaway conversion.
-  const body = await req.json().catch(() => ({}));
-  const newEntry: MetaEvent = {
-    name: 'GiveawayEntry',
-    id: metaEventId.giveaway(CONTEST.id, userId),
-    custom: true,
-    params: {
-      ...personParams(user, body?.utm),
-      giveaway_id: CONTEST.id,
-      // An account opened since the giveaway started, or one from before.
-      user_type: Date.parse(user.created_at) >= Date.parse(CONTEST.startsAt) ? 'new' : 'existing',
-    },
-  };
-  await sendServerEvent(newEntry, userId);
-  return NextResponse.json({ entered: true, trip: toTrip(trip.data), newEntry });
+  return NextResponse.json({ entered: true, trip: toTrip(trip.data) });
 }
