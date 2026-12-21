@@ -1,5 +1,6 @@
 import { getStripe } from '@/lib/stripe/server';
 import { getAdminClient } from '@/lib/supabase/server';
+import { creditForPaymentIntent } from '@/lib/credits';
 
 // =============================================================================
 // Giving a booking's money back
@@ -117,9 +118,14 @@ export async function refundBooking(
     return { kind: 'nothing_owed', detail: 'no_payment' };
   }
 
+  // payment_amount is the PRICE. With Jibly credit (lib/credits.ts) the card
+  // paid less, and only what the card paid can go back to it. Refunded in
+  // full, the booking becomes 'refunded' and the credit returns to the
+  // sender's balance by itself.
+  const paidCents =
+    booking.payment_amount - (await creditForPaymentIntent(booking.payment_intent_id));
   const alreadyRefunded = booking.refunded_amount ?? 0;
-  const remaining =
-    booking.payment_amount - alreadyRefunded - (booking.purchase_refund_cents ?? 0);
+  const remaining = paidCents - alreadyRefunded - (booking.purchase_refund_cents ?? 0);
   if (remaining <= 0) {
     return { kind: 'nothing_owed', detail: 'already_refunded' };
   }
@@ -154,7 +160,7 @@ export async function refundBooking(
       // Proportional: a 50% refund reverses 50% of the traveller's share, so a
       // partial refund doesn't take the whole payout back.
       const reverseAmount = Math.floor(
-        (booking.transfer_amount * amount) / booking.payment_amount
+        Math.min(booking.transfer_amount, (booking.transfer_amount * amount) / paidCents)
       );
       if (reverseAmount > 0) {
         const reversal = await stripe.transfers.createReversal(
@@ -179,7 +185,7 @@ export async function refundBooking(
 
     const total = alreadyRefunded + amount;
     const fullyRefunded =
-      total + (booking.purchase_refund_cents ?? 0) >= booking.payment_amount;
+      total + (booking.purchase_refund_cents ?? 0) >= paidCents;
 
     const { error } = await getAdminClient()
       .from('booking_intents')

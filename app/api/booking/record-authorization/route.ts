@@ -5,6 +5,7 @@ import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { syncRequestVisibility } from '@/lib/listings';
 import { bookingPurchaseChargeCents } from '@/lib/purchase';
 import { offerTripHasLeft } from '@/lib/offer-expiry';
+import { creditMismatch, intentPriceCents } from '@/lib/credits';
 
 /**
  * POST /api/booking/record-authorization
@@ -105,8 +106,13 @@ export async function POST(req: NextRequest) {
   // Plus the item budget for « Achète-le pour moi » (lib/purchase.ts).
   const expectedCents =
     Math.round(Number(intent.proposed_price) * 100) + bookingPurchaseChargeCents(intent);
+  // Jibly credit (lib/credits.ts): the card paid the price minus the credit,
+  // and that credit must still be held for this intent.
+  const creditProblem = await creditMismatch(pi);
   const reason =
-    // A price the sender proposed (bargaining) waits for the TRAVELLER to
+    creditProblem
+      ? creditProblem
+      : // A price the sender proposed (bargaining) waits for the TRAVELLER to
     // accept it — through /api/booking/negotiate. Recording it here would
     // confirm and capture a price the traveller never agreed to.
     md.offer === 'sender' || intent.price_pending_by === 'sender'
@@ -115,8 +121,8 @@ export async function POST(req: NextRequest) {
       ? 'paid by someone else'
       : md.pricedBy === 'server' && md.bookingIntentId !== body.bookingIntentId
         ? 'priced for another booking'
-        : pi.amount < expectedCents
-          ? `amount ${pi.amount} below price ${expectedCents}`
+        : intentPriceCents(pi) < expectedCents
+          ? `amount ${intentPriceCents(pi)} below price ${expectedCents}`
           : null;
   if (reason) {
     console.error('[record-authorization] refused %s for %s: %s', pi.id, body.bookingIntentId, reason);
@@ -141,7 +147,7 @@ export async function POST(req: NextRequest) {
       price_pending_by: null,
       payment_intent_id: pi.id,
       payment_status: 'authorized',
-      payment_amount: pi.amount, // from Stripe, not the client
+      payment_amount: intentPriceCents(pi), // from Stripe (+ credit), not the client
     })
     .eq('id', body.bookingIntentId)
     // Not if it was closed meanwhile (the expiry job, a refusal).
@@ -168,7 +174,7 @@ export async function POST(req: NextRequest) {
     const captured = await getStripe().paymentIntents.capture(pi.id);
     const { error: capErr } = await getAdminClient()
       .from('booking_intents')
-      .update({ payment_status: 'captured', payment_amount: captured.amount })
+      .update({ payment_status: 'captured', payment_amount: intentPriceCents(captured) })
       .eq('id', body.bookingIntentId);
     if (capErr) {
       // Stripe took the money and our row disagrees. Loud, because the sender

@@ -5,6 +5,7 @@ import { transferToTraveler } from '@/lib/stripe/payout';
 import { paymentIntentMismatch } from '@/lib/stripe/verify-intent';
 import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { closeTripAfterDelivery } from '@/lib/trip-close';
+import { intentPriceCents } from '@/lib/credits';
 
 /**
  * POST /api/confirm-receipt
@@ -150,7 +151,9 @@ export async function POST(req: NextRequest) {
   if (intent.payment_status === 'captured') {
     const pi = await stripe.paymentIntents.retrieve(intent.payment_intent_id);
     const payout = await releaseToTraveler(
-      pi.amount_received || intent.payment_amount || pi.amount,
+      // The full price (card + any Jibly credit): the traveller's share never
+      // shrinks because Jibly gave the sender credit.
+      pi.amount_received ? intentPriceCents(pi, pi.amount_received) : intent.payment_amount || intentPriceCents(pi),
       typeof pi.latest_charge === 'string'
         ? pi.latest_charge
         : pi.latest_charge?.id ?? null
@@ -189,7 +192,7 @@ export async function POST(req: NextRequest) {
     // immediately, without waiting for the webhook. Service-role write.
     const { error: statusErr } = await getAdminClient()
       .from('booking_intents')
-      .update({ payment_status: 'captured', payment_amount: captured.amount })
+      .update({ payment_status: 'captured', payment_amount: intentPriceCents(captured) })
       .eq('id', body.bookingIntentId);
 
     if (statusErr) {
@@ -203,7 +206,7 @@ export async function POST(req: NextRequest) {
     }
 
     const payout = await releaseToTraveler(
-      captured.amount,
+      intentPriceCents(captured),
       typeof captured.latest_charge === 'string'
         ? captured.latest_charge
         : captured.latest_charge?.id ?? null

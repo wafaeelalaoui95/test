@@ -4,6 +4,7 @@ import { getGlobalRecipient, sendGlobalPayout, type GlobalRecipient } from './gl
 import { getAdminClient } from '@/lib/supabase/server';
 import { DISPUTE_SETTLED_FILTER } from '@/lib/disputes';
 import { isPurchase, purchaseBudgetCents, purchaseChargeCents } from '@/lib/purchase';
+import { creditForPaymentIntent } from '@/lib/credits';
 
 export type PayoutResult =
   | { status: 'sent'; transferId: string; travelerCents: number; feeCents: number }
@@ -207,6 +208,14 @@ export async function transferToTraveler(params: {
   // the descriptor was introduced. Never throws.
   await ensurePayoutDescriptorById(traveler.stripe_account_id);
 
+  // Jibly credit (lib/credits.ts): the card paid less than the price, and the
+  // traveller's share can be more than that charge (5 € off a 17,75 € trip
+  // leaves 12,75 € charged for a 15 € share). Stripe refuses a transfer larger
+  // than its source_transaction, so a credited booking is paid from the Jibly
+  // balance instead. A balance too low makes the transfer fail, and the hourly
+  // sweep tries again.
+  const creditCents = await creditForPaymentIntent(purchaseRow?.payment_intent_id);
+
   try {
     const transfer = await getStripe().transfers.create(
       {
@@ -215,7 +224,7 @@ export async function transferToTraveler(params: {
         destination: traveler.stripe_account_id,
         // Ties the transfer to the specific charge, so Stripe releases it as
         // those funds settle rather than drawing on our floating balance.
-        source_transaction: chargeId,
+        ...(creditCents ? {} : { source_transaction: chargeId }),
         description: `Jibly payout · booking ${bookingIntentId}`,
         metadata: { bookingIntentId, travelerUserId },
       },

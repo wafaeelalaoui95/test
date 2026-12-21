@@ -5,6 +5,7 @@ import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { syncRequestVisibility } from '@/lib/listings';
 import { paymentIntentMismatch } from '@/lib/stripe/verify-intent';
 import { bookingPurchaseChargeCents } from '@/lib/purchase';
+import { intentPriceCents } from '@/lib/credits';
 
 /**
  * POST /api/stripe/capture
@@ -122,14 +123,17 @@ export async function POST(req: NextRequest) {
     // the money columns are not client-writable (RLS), so the server owns them.
     // proposed_price is realigned on what was actually charged: the browser
     // wrote it at insert, Stripe's figure is the one that is true.
+    // The price is what the card paid plus any Jibly credit (lib/credits.ts):
+    // the traveller is paid on the full price, Jibly covers the credit.
+    const priceCents = intentPriceCents(captured);
     const { error: updateErr } = await getAdminClient()
       .from('booking_intents')
       .update({
         payment_status: 'captured',
-        payment_amount: captured.amount,
+        payment_amount: priceCents,
         // Service price only — an item budget (« Achète-le pour moi ») is
         // charged in the same payment but is not the traveller's price.
-        proposed_price: (captured.amount - bookingPurchaseChargeCents(intent)) / 100,
+        proposed_price: (priceCents - bookingPurchaseChargeCents(intent)) / 100,
       })
       .eq('id', body.bookingIntentId);
 

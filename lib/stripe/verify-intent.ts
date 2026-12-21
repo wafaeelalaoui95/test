@@ -1,6 +1,7 @@
 import type Stripe from 'stripe';
 import { priceBreakdown } from '@/lib/utils';
 import { bookingPurchaseChargeCents } from '@/lib/purchase';
+import { creditMismatch, intentPriceCents } from '@/lib/credits';
 
 /**
  * Does this PaymentIntent belong to this booking, at the right price?
@@ -30,6 +31,11 @@ export async function paymentIntentMismatch(
   }
 
   if (md.pricedBy === 'server') {
+    // Jibly credit taken off the card amount must still be held for this
+    // intent (lib/credits.ts). Otherwise the same euros went to another
+    // checkout, and this one would be captured short of its price.
+    const creditProblem = await creditMismatch(pi);
+    if (creditProblem) return creditProblem;
     // « Achète-le pour moi »: the item budget in the payment must be the one
     // the booking carries (copied from its request by a DB trigger). Otherwise
     // a budget could be charged that the traveller never sees, or the other
@@ -57,7 +63,8 @@ export async function paymentIntentMismatch(
         .maybeSingle();
       if (
         !row ||
-        Math.round(Number(row.proposed_price) * 100) + bookingPurchaseChargeCents(row) !== pi.amount
+        Math.round(Number(row.proposed_price) * 100) + bookingPurchaseChargeCents(row) !==
+          intentPriceCents(pi)
       ) {
         return 'offer amount does not match the booking price';
       }

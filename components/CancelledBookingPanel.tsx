@@ -35,6 +35,11 @@ type CancelledBooking = {
   destination_city: string;
   payment_status: string;
   payment_amount: number | null;
+  // What actually went back to the card. Differs from payment_amount (the
+  // price) when Jibly credit paid part of it: the credit goes back to the
+  // balance, not to the card (lib/credits.ts).
+  refunded_amount?: number | null;
+  purchase_refund_cents?: number | null;
   cancellation_reason?: string | null;
   cancellation_note?: string | null;
   traveler_profile?: { full_name: string | null } | null;
@@ -226,7 +231,10 @@ export function CancelledBookingPanel({
  */
 function RefundLine({ booking }: { booking: CancelledBooking }) {
   const { t } = useI18n();
-  const amount = (booking.payment_amount ?? 0) / 100;
+  const amount =
+    (booking.payment_status === 'refunded' && booking.refunded_amount
+      ? booking.refunded_amount + (booking.purchase_refund_cents ?? 0)
+      : booking.payment_amount ?? 0) / 100;
 
   if (booking.payment_status === 'unpaid') return null;
 

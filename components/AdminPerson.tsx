@@ -147,6 +147,8 @@ export function AdminPerson({ id, onClose }: { id: string; onClose: () => void }
           </Card>
         </div>
 
+        <CreditCard userId={d.id} />
+
         <Section title="Colis envoyés" count={d.sent.length} empty="Aucune réservation comme expéditeur.">
           {list(d.sent)}
         </Section>
@@ -208,6 +210,149 @@ export function AdminPerson({ id, onClose }: { id: string; onClose: () => void }
         )}
       </div>
     </div>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Crédit Jibly — a commercial gesture, spent on the member's next payment
+// -----------------------------------------------------------------------------
+// See lib/credits.ts. Taken off automatically at checkout (not on a price the
+// member bargains), given back if that booking is cancelled or refunded in full.
+
+type CreditSummary = {
+  ready: boolean;
+  balanceCents: number;
+  history: {
+    id: string;
+    kind: 'grant' | 'use';
+    cents: number;
+    reason: string | null;
+    createdAt: string;
+    booking: { id: string; route: string; status: string } | null;
+    returned: boolean;
+  }[];
+};
+
+const euros = (cents: number) => `${(cents / 100).toFixed(2).replace('.', ',').replace(',00', '')} €`;
+
+function CreditCard({ userId }: { userId: string }) {
+  const [s, setS] = useState<CreditSummary | null>(null);
+  const [amount, setAmount] = useState('5');
+  const [reason, setReason] = useState('');
+  const [notify, setNotify] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/admin/credits?id=${encodeURIComponent(userId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setS)
+      .catch(() => setS(null));
+  }, [userId]);
+
+  const give = async () => {
+    const value = Number(amount.replace(',', '.'));
+    if (!(value > 0) || reason.trim().length < 3) {
+      setMsg({ ok: false, text: 'Indiquez un montant et une raison (3 caractères au moins).' });
+      return;
+    }
+    if (!confirm(`Offrir ${euros(Math.round(value * 100))} de crédit Jibly à cette personne ?`)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fetch('/api/admin/credits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, euros: value, reason: reason.trim(), notify }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setMsg({
+          ok: false,
+          text:
+            data.error === 'migration_missing'
+              ? 'La table des crédits n’existe pas encore : lancez la migration 2026-12-21-user-credits.sql dans Supabase.'
+              : 'Le crédit n’a pas pu être ajouté. Réessayez.',
+        });
+      } else {
+        setS(data);
+        setReason('');
+        setMsg({
+          ok: true,
+          text: `Crédit ajouté.${notify ? (data.emailed ? ' E-mail envoyé.' : ' L’e-mail n’est pas parti.') : ''}`,
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Crédit Jibly">
+      {s && !s.ready ? (
+        <p className="text-ink-400 mb-3">
+          Pas encore disponible : lancez la migration 2026-12-21-user-credits.sql dans Supabase.
+        </p>
+      ) : (
+        <p className="text-[15px] text-ink-600 mb-3">
+          Solde : <strong>{s ? euros(s.balanceCents) : '…'}</strong>
+          <span className="text-ink-400"> · déduit automatiquement de son prochain paiement</span>
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-end gap-2 mb-2">
+        <label className="flex flex-col gap-1">
+          <span className="text-ink-400">Montant (€)</span>
+          <input
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            inputMode="decimal"
+            className="w-24 rounded-lg border border-ink-100 px-3 py-2"
+          />
+        </label>
+        <label className="flex flex-col gap-1 flex-1 min-w-[200px]">
+          <span className="text-ink-400">Raison (interne)</span>
+          <input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Geste commercial après…"
+            maxLength={300}
+            className="rounded-lg border border-ink-100 px-3 py-2"
+          />
+        </label>
+        <button
+          onClick={give}
+          disabled={busy}
+          className="rounded-full bg-ink-600 text-white px-4 py-2 font-semibold disabled:opacity-50"
+        >
+          {busy ? 'Ajout…' : 'Offrir le crédit'}
+        </button>
+      </div>
+      <label className="flex items-center gap-2 text-ink-500 mb-2">
+        <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+        Prévenir la personne par e-mail
+      </label>
+      {msg && <p className={msg.ok ? 'text-mint-600' : 'text-blush-500'}>{msg.text}</p>}
+
+      {!!s?.history.length && (
+        <ul className="mt-3 divide-y divide-ink-50">
+          {s.history.map((h) => (
+            <li key={h.id} className="py-2 flex justify-between gap-3">
+              <span className="text-ink-500">
+                {day(h.createdAt)} ·{' '}
+                {h.kind === 'grant'
+                  ? `Offert${h.reason ? ` : ${h.reason}` : ''}`
+                  : `Utilisé${h.booking ? ` · ${h.booking.route}` : ' · paiement en cours'}${h.returned ? ' · rendu (annulé)' : ''}`}
+              </span>
+              <span className={h.kind === 'grant' ? 'text-mint-600 font-semibold' : 'text-ink-500'}>
+                {h.kind === 'grant' ? '+' : '−'}
+                {euros(h.cents)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

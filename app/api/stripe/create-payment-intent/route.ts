@@ -7,6 +7,12 @@ import { ensureCustomer, forgetCustomer } from '@/lib/stripe/customer';
 import { priceBreakdown } from '@/lib/utils';
 import { canSenderCounter, checkSenderOffer, roundEuros } from '@/lib/negotiation';
 import { bookingPurchaseChargeCents, checkPurchaseBudget, purchaseChargeCents } from '@/lib/purchase';
+import {
+  CREDIT_MIN_CHARGE_CENTS,
+  creditBalanceCents,
+  releaseUnpaidReservations,
+  reserveCredit,
+} from '@/lib/credits';
 
 /**
  * POST /api/stripe/create-payment-intent
@@ -196,6 +202,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'invalid_price' }, { status: 400 });
   }
 
+  // ===== Jibly credit (lib/credits.ts) =====
+  // Taken off the card amount, never off the price: amountCents stays the
+  // price. Only on the service part (an item budget is the traveller's money,
+  // not ours to give), and never on a bargaining offer, which is checked to the
+  // cent against what the card authorised.
+  let creditCents = 0;
+  if (!pricedFor.offer) {
+    await releaseUnpaidReservations(user.id);
+    const balance = await creditBalanceCents(user.id);
+    const serviceCents = amountCents - Number(pricedFor.purchase || 0);
+    creditCents = Math.max(0, Math.min(balance, serviceCents - CREDIT_MIN_CHARGE_CENTS));
+  }
+
   const stripe = getStripe();
 
   // Who is paying, in Stripe's own terms. Best-effort: null just means the
@@ -206,9 +225,9 @@ export async function POST(req: NextRequest) {
     senderProfile?.stripe_customer_id
   );
 
-  const create = (customer?: string) =>
+  const create = (customer?: string, credit = creditCents) =>
     stripe.paymentIntents.create({
-      amount: amountCents,
+      amount: amountCents - credit,
       currency: 'eur',
       capture_method: 'manual', // authorise now, capture later
       automatic_payment_methods: { enabled: true },
@@ -231,6 +250,9 @@ export async function POST(req: NextRequest) {
         // Cents of this amount that are the item budget + processing
         // (« Achète-le pour moi »), '' for an ordinary parcel.
         purchase: pricedFor.purchase ?? '',
+        // Cents of Jibly credit taken off this payment, '' for none. The
+        // price is amount + credit: intentPriceCents in lib/credits.ts.
+        credit: credit ? String(credit) : '',
       },
     });
 
@@ -251,10 +273,21 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Hold the credit for this intent. Another checkout may have spent it in
+    // the meantime: this one is then replaced by a full-price intent.
+    if (creditCents && !(await reserveCredit(user.id, intent.id, creditCents))) {
+      await stripe.paymentIntents.cancel(intent.id).catch(() => {});
+      creditCents = 0;
+      intent = await create(customerId ?? undefined, 0);
+    }
+
     return NextResponse.json({
       clientSecret: intent.client_secret,
       paymentIntentId: intent.id,
+      // The price, the credit taken off it, and what the card is asked for.
       amountCents,
+      creditCents,
+      chargeCents: amountCents - creditCents,
     });
   } catch (e: any) {
     console.error('Stripe create intent error:', e?.message);

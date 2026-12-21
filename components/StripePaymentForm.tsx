@@ -12,6 +12,20 @@ import { Loader2, Lock } from 'lucide-react';
 import { getStripeClient } from '@/lib/stripe/client';
 import { useI18n } from '@/lib/i18n/context';
 import { friendlyError } from '@/lib/user-error';
+import { formatEuros } from '@/lib/utils';
+
+// Shown when Jibly credit is taken off this payment. Local, like the wallet
+// page's copy, until the wording settles.
+const CREDIT_COPY: Record<string, string> = {
+  fr: 'Crédit Jibly de {credit} déduit : votre carte sera débitée de {charge}.',
+  en: '{credit} of Jibly credit applied: your card will be charged {charge}.',
+  es: 'Crédito Jibly de {credit} aplicado: se cargarán {charge} en tu tarjeta.',
+  de: '{credit} Jibly-Guthaben abgezogen: deine Karte wird mit {charge} belastet.',
+  nl: '{credit} Jibly-tegoed verrekend: er wordt {charge} van je kaart afgeschreven.',
+  it: 'Credito Jibly di {credit} applicato: sulla tua carta verranno addebitati {charge}.',
+  pt: 'Crédito Jibly de {credit} aplicado: serão cobrados {charge} no teu cartão.',
+  ar: 'تم خصم رصيد Jibly بقيمة {credit}: سيتم تحصيل {charge} من بطاقتك.',
+};
 
 type Props = {
   /**
@@ -56,6 +70,8 @@ export function StripePaymentForm({
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [paymentIntentId, setPaymentIntentId] = useState<string | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
+  // Jibly credit taken off this payment by the server (lib/credits.ts).
+  const [credit, setCredit] = useState<{ creditCents: number; chargeCents: number } | null>(null);
   const { t: tr, locale } = useI18n();
   // A stable key so a re-render with an equal object doesn't mint a second
   // PaymentIntent.
@@ -78,10 +94,11 @@ export function StripePaymentForm({
         if (!r.ok) throw Object.assign(new Error('payment_setup'), { code: data.error, status: r.status });
         return data;
       })
-      .then(({ clientSecret, paymentIntentId }) => {
+      .then(({ clientSecret, paymentIntentId, creditCents, chargeCents }) => {
         if (cancelled) return;
         setClientSecret(clientSecret);
         setPaymentIntentId(paymentIntentId);
+        setCredit(creditCents > 0 ? { creditCents, chargeCents } : null);
       })
       .catch((e: any) => {
         if (cancelled) return;
@@ -130,6 +147,13 @@ export function StripePaymentForm({
 
   return (
     <Elements stripe={getStripeClient()} options={options}>
+      {credit && (
+        <div className="rounded-xl bg-mint-50 border border-mint-200/60 px-4 py-3 mb-4 text-[13px] text-ink-600 leading-relaxed">
+          {(CREDIT_COPY[locale] ?? CREDIT_COPY.en)
+            .replace('{credit}', formatEuros(credit.creditCents / 100))
+            .replace('{charge}', formatEuros(credit.chargeCents / 100))}
+        </div>
+      )}
       <InnerForm
         paymentIntentId={paymentIntentId}
         onAuthorized={onAuthorized}

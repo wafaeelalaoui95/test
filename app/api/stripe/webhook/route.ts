@@ -3,6 +3,7 @@ import Stripe from 'stripe';
 import { getStripe } from '@/lib/stripe/server';
 import { syncConnectAccount } from '@/lib/stripe/connect';
 import { retryPendingPayouts } from '@/lib/stripe/payout';
+import { intentPriceCents } from '@/lib/credits';
 import { getAdminClient } from '@/lib/supabase/server';
 
 /**
@@ -233,7 +234,8 @@ export async function POST(req: NextRequest) {
         const pi = event.data.object as Stripe.PaymentIntent;
         await admin
           .from('booking_intents')
-          .update({ payment_status: 'captured', payment_amount: pi.amount })
+          // The price: card amount + any Jibly credit (lib/credits.ts).
+          .update({ payment_status: 'captured', payment_amount: intentPriceCents(pi) })
           .eq('payment_intent_id', pi.id);
         break;
       }
