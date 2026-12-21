@@ -2203,7 +2203,7 @@ function IntentCard({
           <span className="text-ink-300">·</span>
           <span className="text-ink-500 truncate">{cityDisplayName(intent.pickup_city, locale)} → {cityDisplayName(intent.destination_city, locale)}</span>
           <span className="text-ink-300">·</span>
-          <span className="font-semibold text-mint-600 num-display">{formatEuros(travelerNetFromTotal(intent.proposed_price))}</span>
+          <span className="font-semibold text-mint-600 num-display">{formatEuros(travelerNetFromTotal(intent.proposed_price, intent.created_at))}</span>
           {intent.payment_status === 'authorized' && !historic && (
             <span className="text-[11px] text-mint-600 ms-1">💳</span>
           )}
@@ -2887,7 +2887,7 @@ function ProposalCard({
   const senderName = shortName(proposal.sender_profile?.full_name) || t.me2_role_sender;
   const initial = nameInitial(proposal.sender_profile?.full_name);
   // What I will actually receive — see travelerNetFromTotal.
-  const netTraveler = travelerNetFromTotal(proposal.proposed_price);
+  const netTraveler = travelerNetFromTotal(proposal.proposed_price, proposal.created_at);
 
   return (
     <div className={`bg-white rounded-xl px-3 py-2.5 border ${accepted ? 'border-mint-200' : 'border-ink-50'}`}>
@@ -4187,7 +4187,7 @@ function TripDetailCard({
   const earning = allPackages.filter((p) => p.row.status === 'confirmed');
   const totalNet = earning.reduce((sum, p) => {
     const ttc = p.row.proposed_price ?? 0;
-    return sum + travelerNetFromTotal(ttc);
+    return sum + travelerNetFromTotal(ttc, p.row.created_at);
   }, 0);
   const count = allPackages.length;
   // Everything on this flight is delivered and closed — different from never
@@ -4505,7 +4505,7 @@ function RequestDetailsModal({
           <div className="flex justify-between gap-3 pt-2 border-t border-ink-100">
             <span className="text-ink-400">{t.disc_you_receive}</span>
             <span className="font-bold text-mint-600 num-display">
-              {formatEuros(travelerNetFromTotal(intent.proposed_price))}
+              {formatEuros(travelerNetFromTotal(intent.proposed_price, intent.created_at))}
             </span>
           </div>
         </div>
@@ -4751,7 +4751,7 @@ function IntentCardInline({
           <span className="font-semibold text-ink-600">{senderName}</span>
           <span className="text-ink-300">·</span>
           <span className="font-semibold text-mint-600 num-display">
-            {formatEuros(travelerNetFromTotal(intent.proposed_price))}
+            {formatEuros(travelerNetFromTotal(intent.proposed_price, intent.created_at))}
           </span>
           {statusText && (
             <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${statusClass}`}>
@@ -5031,7 +5031,7 @@ function IntentCardInline({
                 <div className="flex justify-between gap-3 pt-2 border-t border-ink-100">
                   <span className="text-ink-400">{t.disc_you_receive}</span>
                   <span className="font-bold text-mint-600 num-display">
-                    {formatEuros(travelerNetFromTotal(intent.proposed_price))}
+                    {formatEuros(travelerNetFromTotal(intent.proposed_price, intent.created_at))}
                   </span>
                 </div>
               </div>
@@ -5180,7 +5180,7 @@ function ProposalCardInline({ proposal }: { proposal: TravelerProposal }) {
   const { t } = useI18n();
   const senderName = shortName(proposal.sender_profile?.full_name) || t.me2_role_sender;
   const initial = nameInitial(proposal.sender_profile?.full_name);
-  const netTraveler = travelerNetFromTotal(proposal.proposed_price);
+  const netTraveler = travelerNetFromTotal(proposal.proposed_price, proposal.created_at);
   const [deciding, setDeciding] = useState(false);
 
   const accepted = proposal.status === 'confirmed';

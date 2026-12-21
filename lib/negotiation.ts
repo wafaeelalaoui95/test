@@ -32,7 +32,7 @@ import { priceBreakdown } from '@/lib/utils';
 // that payment is captured straight away (/api/booking/record-authorization).
 
 /** The lowest total a sender may offer: the traveller still nets the minimum listing price. */
-export const MIN_OFFER_TOTAL_EUR = priceBreakdown(MIN_COMPENSATION_EUR).total; // 17.75
+export const MIN_OFFER_TOTAL_EUR = priceBreakdown(MIN_COMPENSATION_EUR).total; // 18.00
 
 export type NegotiationFields = {
   status: 'pending' | 'confirmed' | 'cancelled' | string;

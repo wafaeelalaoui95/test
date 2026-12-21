@@ -90,7 +90,7 @@ export async function GET() {
 
   const sum = (list: any[]) =>
     list.reduce(
-      (s, b) => s + travelerNetFromTotal((b.payment_amount ?? 0) / 100),
+      (s, b) => s + travelerNetFromTotal((b.payment_amount ?? 0) / 100, b.created_at),
       0
     );
 
@@ -166,7 +166,7 @@ export async function GET() {
       stuck: delivered.map((b: any) => ({
         id: b.id,
         route: `${b.pickup_city} → ${b.destination_city}`,
-        euros: travelerNetFromTotal((b.payment_amount ?? 0) / 100),
+        euros: travelerNetFromTotal((b.payment_amount ?? 0) / 100, b.created_at),
         travelerName: nameById.get(b.traveler_user_id) ?? null,
         travelerEmail: emailById.get(b.traveler_user_id) ?? null,
         deliveredAt: b.received_confirmed_at,

@@ -281,7 +281,7 @@ function HistoryRow({
   const priceLabel =
     kind === 'booking'
       ? formatEuros(row.proposed_price)
-      : formatEuros(travelerNetFromTotal(row.proposed_price ?? 0));
+      : formatEuros(travelerNetFromTotal(row.proposed_price ?? 0, row.created_at));
 
   const statusLabel = (() => {
     if (row.status === 'cancelled') return { text: t.sec_hist_status_declined, tone: 'text-ink-300' };

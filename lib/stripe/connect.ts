@@ -2,7 +2,8 @@ import type Stripe from 'stripe';
 import { getStripe } from './server';
 import { getAdminClient } from '@/lib/supabase/server';
 import { PAYOUT_COUNTRIES } from './payout-countries';
-import { PLATFORM_FEE_BPS, PLATFORM_FEE_FIXED_CENTS } from '@/lib/constants';
+import { PLATFORM_FEE_BPS } from '@/lib/constants';
+import { travelerCentsFromTotal } from '@/lib/utils';
 import { getSiteUrl } from '@/lib/site-url';
 
 /**
@@ -38,16 +39,18 @@ export { PLATFORM_FEE_BPS };
  * traveler was quietly paid less than their own listing promised. The error
  * grows with the amount.
  *
- * The flat part comes off FIRST, mirroring the order priceBreakdown adds it.
+ * The arithmetic lives in travelerCentsFromTotal() (lib/utils), shared with
+ * the screens. Pass the booking's created_at: a booking from before the 3 €
+ * minimum is split without it, so its traveller still gets their price.
  */
-export function splitAmount(amountCents: number): {
+export function splitAmount(
+  amountCents: number,
+  createdAt?: string | Date | null
+): {
   feeCents: number;
   travelerCents: number;
 } {
-  const afterFlat = Math.max(0, amountCents - PLATFORM_FEE_FIXED_CENTS);
-  const travelerCents = Math.round(
-    (afterFlat * 10000) / (10000 + PLATFORM_FEE_BPS)
-  );
+  const travelerCents = travelerCentsFromTotal(amountCents, createdAt);
   return { feeCents: amountCents - travelerCents, travelerCents };
 }
 

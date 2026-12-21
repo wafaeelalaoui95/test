@@ -1,4 +1,9 @@
-import { PLATFORM_FEE_BPS, PLATFORM_FEE_FIXED_CENTS } from '@/lib/constants';
+import {
+  PLATFORM_FEE_BPS,
+  PLATFORM_FEE_FIXED_CENTS,
+  PLATFORM_FEE_MIN_CENTS,
+  PLATFORM_FEE_MIN_SINCE,
+} from '@/lib/constants';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -151,12 +156,12 @@ export type PriceBreakdown = {
  * What the sender pays for a trip priced at `travelerEuros`.
  *
  * Percentage PLUS a flat amount, because Stripe's fee has a flat part too —
- * see PLATFORM_FEE_FIXED_CENTS. splitAmount() is the exact inverse of this and
- * must stay so: the traveler receives `traveler`, not a percentage of `total`.
+ * see PLATFORM_FEE_FIXED_CENTS — and never less than 3 € (PLATFORM_FEE_MIN_CENTS).
+ * splitAmount() is the exact inverse of this and must stay so: the traveler
+ * receives `traveler`, not a percentage of `total`.
  */
 export function priceBreakdown(travelerEuros: number): PriceBreakdown {
-  const fees =
-    Math.round(travelerEuros * JIBLY_FEE_RATE * 100) / 100 + JIBLY_FEE_FIXED;
+  const fees = feeCentsFor(Math.round(travelerEuros * 100)) / 100;
   return {
     traveler: travelerEuros,
     fees,
@@ -179,19 +184,61 @@ export function priceBreakdown(travelerEuros: number): PriceBreakdown {
  *
  * The client-side mirror of splitAmount() — which lives in lib/stripe/connect
  * and can't be imported into a component, since it pulls in the service-role
- * Supabase client. Both must stay the exact inverse of priceBreakdown().
+ * Supabase client. Both go through travelerCentsFromTotal(), so they cannot
+ * disagree.
  *
- * This existed as `price / 1.15` written out in two components, which was
- * already the wrong shape once the commission gained a flat part, and was the
- * kind of duplication that let the payout and the checkout disagree in the
- * first place.
+ * Pass the booking's created_at when there is one: see travelerCentsFromTotal.
  */
-export function travelerNetFromTotal(totalEuros: number): number {
-  const cents = Math.round(totalEuros * 100);
-  const afterFlat = Math.max(0, cents - PLATFORM_FEE_FIXED_CENTS);
-  return (
-    Math.round((afterFlat * 10000) / (10000 + PLATFORM_FEE_BPS)) / 100
-  );
+export function travelerNetFromTotal(
+  totalEuros: number,
+  createdAt?: string | Date | null
+): number {
+  return travelerCentsFromTotal(Math.round(totalEuros * 100), createdAt) / 100;
+}
+
+/** Whether a booking created at `createdAt` is priced with the 3 € minimum. */
+function hasFeeMinimum(createdAt?: string | Date | null): boolean {
+  if (!createdAt) return true;
+  const t = new Date(createdAt).getTime();
+  return Number.isNaN(t) || t >= Date.parse(PLATFORM_FEE_MIN_SINCE);
+}
+
+/**
+ * Jibly's commission on a traveller price, in cents: 15% + 0.50, never less
+ * than PLATFORM_FEE_MIN_CENTS — except for a booking made before the minimum
+ * existed, when `createdAt` says so.
+ */
+export function feeCentsFor(
+  travelerCents: number,
+  createdAt?: string | Date | null
+): number {
+  const pct =
+    Math.round((travelerCents * PLATFORM_FEE_BPS) / 10000) + PLATFORM_FEE_FIXED_CENTS;
+  return hasFeeMinimum(createdAt) ? Math.max(PLATFORM_FEE_MIN_CENTS, pct) : pct;
+}
+
+/**
+ * The traveller's share of a sender total, in cents: the exact inverse of
+ * feeCentsFor(). Used by splitAmount() (payouts) and travelerNetFromTotal()
+ * (screens).
+ *
+ * Pass the booking's created_at. A booking from before the 3 € minimum was
+ * charged 15% + 0.50 and must be split that way: 17.75 → 15.00, not 14.75.
+ */
+export function travelerCentsFromTotal(
+  totalCents: number,
+  createdAt?: string | Date | null
+): number {
+  const afterFlat = Math.max(0, totalCents - PLATFORM_FEE_FIXED_CENTS);
+  const byPercent = Math.round((afterFlat * 10000) / (10000 + PLATFORM_FEE_BPS));
+  if (!hasFeeMinimum(createdAt)) return byPercent;
+  // Under the minimum the fee is a flat 3 €. That reading holds when the
+  // traveller price it gives is one whose fee really is the minimum.
+  const byMinimum = totalCents - PLATFORM_FEE_MIN_CENTS;
+  if (byMinimum >= 0 && feeCentsFor(byMinimum) === PLATFORM_FEE_MIN_CENTS) {
+    return byMinimum;
+  }
+  return byPercent;
 }
 
 /**

@@ -69,9 +69,13 @@ export function isPurchase(b: WithBudget | null | undefined): boolean {
  * the service price, plus the declared purchase price (reimbursement).
  */
 export function travelerOwedEuros(
-  b: WithBudget & { payment_amount?: number | null; purchase_paid_eur?: number | string | null }
+  b: WithBudget & {
+    payment_amount?: number | null;
+    purchase_paid_eur?: number | string | null;
+    created_at?: string | null;
+  }
 ): number {
-  const service = travelerNetFromTotal(serviceCents(b.payment_amount ?? 0, b) / 100);
+  const service = travelerNetFromTotal(serviceCents(b.payment_amount ?? 0, b) / 100, b.created_at);
   return Math.round((service + Number(b.purchase_paid_eur ?? 0)) * 100) / 100;
 }
 

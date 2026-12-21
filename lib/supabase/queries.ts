@@ -1434,7 +1434,7 @@ export async function getWalletBalance(supabase: SB, travelerId: string): Promis
     (t) => t.payment_status === 'captured' && !t.transfer_id
   );
   return held.reduce(
-    (sum, t) => sum + travelerNetFromTotal((t.payment_amount ?? 0) / 100),
+    (sum, t) => sum + travelerNetFromTotal((t.payment_amount ?? 0) / 100, t.created_at),
     0
   );
 }

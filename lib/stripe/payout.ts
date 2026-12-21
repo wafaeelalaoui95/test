@@ -110,7 +110,7 @@ export async function transferToTraveler(params: {
   // the service price — is split with Jibly's commission.
   const { data: purchaseRow } = await admin
     .from('booking_intents')
-    .select('payment_intent_id, purchase_budget_eur, purchase_paid_eur, purchase_refunded_at')
+    .select('payment_intent_id, purchase_budget_eur, purchase_paid_eur, purchase_refunded_at, created_at')
     .eq('id', bookingIntentId)
     .maybeSingle();
 
@@ -165,7 +165,7 @@ export async function transferToTraveler(params: {
   }
 
   // Same split whichever way the money travels.
-  const split = splitAmount(serviceAmountCents);
+  const split = splitAmount(serviceAmountCents, purchaseRow?.created_at);
   const feeCents = split.feeCents;
   const travelerCents = split.travelerCents + reimburseCents;
 

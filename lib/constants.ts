@@ -108,6 +108,21 @@ export const PLATFORM_FEE_BPS = 1500;
 export const PLATFORM_FEE_FIXED_CENTS = 50;
 
 /**
+ * The commission never goes below this, in cents.
+ *
+ * At the 15 € floor, 15% + 0.50 came to 2.75 and the sender paid 17.75. The
+ * minimum lifts the small parcels (traveller price under ~16.67 €) to a 3 €
+ * fee — 15 € becomes 18.00 — and changes nothing above that. The traveller
+ * still receives exactly their listed price: only Jibly's share moves.
+ *
+ * Bookings created before PLATFORM_FEE_MIN_SINCE were charged without it, and
+ * are split without it too: read with the minimum, a 17.75 booking would pay
+ * its traveller 14.75 instead of the 15 they were promised.
+ */
+export const PLATFORM_FEE_MIN_CENTS = 300;
+export const PLATFORM_FEE_MIN_SINCE = '2026-12-21T07:30:00Z';
+
+/**
  * How long a sender has to confirm or contest, once a delivery has been proved.
  *
  * A traveller is paid when the recipient confirms with the delivery code. If

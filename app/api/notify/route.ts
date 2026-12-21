@@ -63,7 +63,7 @@ export async function POST(req: Request) {
    const { data: booking, error: bookingErr } = await supabase
       .from('booking_intents')
       .select(
-        'id, sender_id, traveler_user_id, traveler_trip_id, pickup_city, destination_city, proposed_price, item_title, item_category, item_description, shipping_request_id, initiated_by, pickup_code, delivery_code, status, payment_intent_id'
+        'id, sender_id, traveler_user_id, traveler_trip_id, pickup_city, destination_city, proposed_price, item_title, item_category, item_description, shipping_request_id, initiated_by, pickup_code, delivery_code, status, payment_intent_id, created_at'
       )
       .eq('id', body.bookingId)
       .maybeSingle();
@@ -144,7 +144,7 @@ export async function POST(req: Request) {
         senderFirstName: firstName(senderProfile?.full_name),
         pickupCity: booking.pickup_city,
         destinationCity: booking.destination_city,
-        travelerReceives: travelerNetFromTotal(booking.proposed_price),
+        travelerReceives: travelerNetFromTotal(booking.proposed_price, booking.created_at),
         itemDescription: booking.item_description,
         bookingId: booking.id,
         // Trips can be published before the identity check; accepting can't.
@@ -176,7 +176,7 @@ export async function POST(req: Request) {
         senderFirstName: firstName(senderProfile?.full_name),
         pickupCity: booking.pickup_city,
         destinationCity: booking.destination_city,
-        travelerReceives: travelerNetFromTotal(booking.proposed_price),
+        travelerReceives: travelerNetFromTotal(booking.proposed_price, booking.created_at),
         code: booking.pickup_code,
         bookingId: booking.id,
       });
