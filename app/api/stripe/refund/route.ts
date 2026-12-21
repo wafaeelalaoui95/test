@@ -7,6 +7,7 @@ import {
 } from '@/lib/stripe/release';
 import { getServerClient, getAdminClient } from '@/lib/supabase/server';
 import { isAdminUserId } from '@/lib/admin';
+import { sendRefundIssuedEmail, SENDER_EMAIL_COLUMNS } from '@/lib/email/sender-money';
 
 /**
  * POST /api/stripe/refund
@@ -78,13 +79,21 @@ export async function POST(req: NextRequest) {
 
   const query = getAdminClient()
     .from('booking_intents')
-    .select(`sender_id, ${RELEASE_COLUMNS}`);
+    .select(`${SENDER_EMAIL_COLUMNS}, ${RELEASE_COLUMNS}`);
 
   const { data: found } = await (body.bookingIntentId
     ? query.eq('id', body.bookingIntentId)
     : query.eq('payment_intent_id', body.paymentIntentId!)
   ).maybeSingle();
-  const intent = found as (ReleasableBooking & { sender_id: string }) | null;
+  const intent = found as
+    | (ReleasableBooking & {
+        sender_id: string;
+        item_title: string | null;
+        item_category: string | null;
+        pickup_city: string;
+        destination_city: string;
+      })
+    | null;
 
   if (!intent) {
     return NextResponse.json({ error: 'Booking not found' }, { status: 404 });
@@ -120,8 +129,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'refund_failed', code: 'unexpected' }, { status: 500 });
   }
 
+  // Tell the sender. This is also the confirmation tripCancelledSenderEmail
+  // promises when an automatic refund failed and was finished here by hand.
+  const emailed = await sendRefundIssuedEmail(intent, {
+    refundedCents: result.refundedCents,
+    paidCents: intent.payment_amount,
+  });
+
   return NextResponse.json({
     ok: true,
+    emailed,
     refundId: result.refundId,
     reversalId: result.reversalId,
     refundedCents: result.refundedCents,

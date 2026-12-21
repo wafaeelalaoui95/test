@@ -1930,3 +1930,160 @@ export function payoutBankRefusedEmail(input: {
     text: `${greet(input.firstName)}\n\n${line}\n\n${next}\n\n${url}`,
   };
 }
+
+// =============================================================================
+// Sender: their own cancellation is confirmed
+// =============================================================================
+// Sent by /api/booking/cancel. Before this, a sender who cancelled heard
+// nothing at all, and a captured payment sat in the operator's "à rembourser"
+// list with no word to the person whose money it is.
+//
+// It must NOT promise a refund. After the traveller has accepted, the
+// Cancellation & Refund Policy makes any refund Jibly's decision, so the email
+// says the payment is being reviewed and that a second email follows if money
+// goes back (refundIssuedSenderEmail below).
+//
+// When the sender blames the traveller, the email says that reason was noted:
+// it is the first thing a sender in that position asks for.
+export function bookingCancelledBySenderEmail(input: {
+  senderFirstName: string | null;
+  /** Already ready for a sentence: « Livres » or "vos documents". */
+  itemLabel: string;
+  pickupCity: string;
+  destinationCity: string;
+  /** The reason code the sender picked in CancelBookingModal. */
+  reason: string;
+  /** What happened to the money. */
+  money: 'hold_released' | 'under_review' | 'none';
+  amountCents: number;
+  bookingUrl: string;
+}) {
+  const hello = greet(input.senderFirstName);
+  const route = `${input.pickupCity} → ${input.destinationCity}`;
+  const amount = eur(input.amountCents / 100);
+
+  const reasonLine =
+    input.reason === 'traveller_unresponsive'
+      ? 'Vous avez indiqué que le voyageur ne répondait pas : c’est bien ce motif qui est enregistré.'
+      : input.reason === 'handover_not_agreed'
+      ? 'Vous avez indiqué ne pas avoir pu convenir de la remise avec le voyageur : c’est bien ce motif qui est enregistré.'
+      : '';
+
+  const moneyTitle =
+    input.money === 'hold_released'
+      ? 'Aucun montant ne vous a été prélevé.'
+      : input.money === 'under_review'
+      ? `Votre paiement de ${amount} est en cours d’examen.`
+      : '';
+  const moneyBody =
+    input.money === 'hold_released'
+      ? 'L’autorisation sur votre carte a été levée : si votre banque l’affiche encore, elle disparaîtra d’ici quelques jours.'
+      : input.money === 'under_review'
+      ? 'Le voyageur avait déjà accepté votre colis, le remboursement n’est donc pas automatique : notre équipe examine l’annulation et revient vers vous. Si un remboursement est effectué, vous recevrez un e-mail de confirmation.'
+      : '';
+
+  const content = `
+    <p style="margin:0 0 8px;font-size:13px;color:${BRAND.lavender};font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">Réservation annulée</p>
+    <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;color:${BRAND.ink};letter-spacing:-0.01em;line-height:1.3;">
+      Votre annulation est bien enregistrée
+    </h1>
+    <p style="margin:0 0 20px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      ${escapeHtml(hello)}<br>
+      Nous confirmons l’annulation de votre réservation pour ${escapeHtml(input.itemLabel)} (${escapeHtml(route)}).${reasonLine ? ` ${escapeHtml(reasonLine)}` : ''}
+    </p>
+    ${
+      moneyTitle
+        ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${BRAND.lavenderLight};border-radius:12px;margin-bottom:24px;">
+      <tr><td style="padding:18px 20px;">
+        <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:${BRAND.ink};line-height:1.5;">${escapeHtml(moneyTitle)}</p>
+        <p style="margin:0;font-size:14px;color:${BRAND.inkSoft};line-height:1.6;">${escapeHtml(moneyBody)}</p>
+      </td></tr>
+    </table>`
+        : ''
+    }
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+      <tr>
+        <td style="background:${BRAND.ink};border-radius:999px;">
+          <a href="${input.bookingUrl}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
+            Voir ma réservation
+          </a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:24px 0 0;font-size:13px;color:${BRAND.inkMuted};line-height:1.6;">
+      Une question, ou des éléments à nous transmettre ? Répondez simplement à cet e-mail.
+    </p>
+  `;
+
+  return {
+    subject: `Annulation confirmée · ${route}`,
+    html: wrapHtml(content, `Votre réservation ${route} est annulée : voici la suite`),
+    text: `${hello}\n\nNous confirmons l’annulation de votre réservation pour ${input.itemLabel} (${route}).${
+      reasonLine ? ` ${reasonLine}` : ''
+    }${moneyTitle ? `\n\n${moneyTitle} ${moneyBody}` : ''}\n\nVoir ma réservation : ${input.bookingUrl}\n\nUne question ? Répondez simplement à cet e-mail.\n\n— L’équipe Jibly`,
+  };
+}
+
+// =============================================================================
+// Sender: the operator has refunded them
+// =============================================================================
+// Sent by /api/stripe/refund, the operator's refund tool. It is also the
+// "confirmation once it is done" that tripCancelledSenderEmail promises when an
+// automatic refund failed and was finished by hand.
+//
+// The operator's "Motif" is internal and deliberately not shown.
+export function refundIssuedSenderEmail(input: {
+  senderFirstName: string | null;
+  itemLabel: string;
+  pickupCity: string;
+  destinationCity: string;
+  refundedCents: number;
+  /** What the sender paid, so a partial refund says "sur X € payés". */
+  paidCents: number;
+  bookingUrl: string;
+}) {
+  const hello = greet(input.senderFirstName);
+  const route = `${input.pickupCity} → ${input.destinationCity}`;
+  const amount = eur(input.refundedCents / 100);
+  const partial = input.refundedCents < input.paidCents;
+  const amountLine = partial ? `${amount} (sur ${eur(input.paidCents / 100)} payés)` : amount;
+
+  const content = `
+    <p style="margin:0 0 8px;font-size:13px;color:${BRAND.mint};font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">Remboursement effectué</p>
+    <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;color:${BRAND.ink};letter-spacing:-0.01em;line-height:1.3;">
+      Nous vous avons remboursé ${amount}
+    </h1>
+    <p style="margin:0 0 20px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      ${escapeHtml(hello)}<br>
+      Le remboursement de votre réservation pour ${escapeHtml(input.itemLabel)} (${escapeHtml(route)}) a été effectué.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${BRAND.lavenderLight};border-radius:12px;margin-bottom:24px;">
+      <tr>
+        <td style="padding:18px 20px;">
+          <p style="margin:0 0 6px;font-size:13px;color:${BRAND.inkSoft};">Montant</p>
+          <p style="margin:0 0 14px;font-size:17px;font-weight:600;color:${BRAND.ink};">${amountLine} sur la carte utilisée pour le paiement</p>
+          <p style="margin:0 0 6px;font-size:13px;color:${BRAND.inkSoft};">Délai</p>
+          <p style="margin:0;font-size:17px;font-weight:600;color:${BRAND.ink};">5 à 10 jours ouvrés selon votre banque</p>
+        </td>
+      </tr>
+    </table>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+      <tr>
+        <td style="background:${BRAND.ink};border-radius:999px;">
+          <a href="${input.bookingUrl}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
+            Voir ma réservation
+          </a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:24px 0 0;font-size:13px;color:${BRAND.inkMuted};line-height:1.6;">
+      Vous ne voyez pas le montant passé ce délai ? Répondez à cet e-mail et nous vérifierons avec vous.
+    </p>
+  `;
+
+  return {
+    subject: `Remboursement de ${amount} effectué`,
+    html: wrapHtml(content, `${amount} reviennent sur votre carte sous 5 à 10 jours ouvrés`),
+    text: `${hello}\n\nLe remboursement de votre réservation pour ${input.itemLabel} (${route}) a été effectué.\n\nMontant : ${amountLine} sur la carte utilisée pour le paiement\nDélai : 5 à 10 jours ouvrés selon votre banque\n\nVoir ma réservation : ${input.bookingUrl}\n\nVous ne voyez pas le montant passé ce délai ? Répondez à cet e-mail.\n\n— L’équipe Jibly`,
+  };
+}

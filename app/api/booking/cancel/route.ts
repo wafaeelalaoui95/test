@@ -7,6 +7,7 @@ import {
   type ReleasableBooking,
 } from '@/lib/stripe/release';
 import { syncRequestVisibility } from '@/lib/listings';
+import { sendSenderCancelledEmail } from '@/lib/email/sender-money';
 
 /**
  * POST /api/booking/cancel
@@ -109,7 +110,7 @@ export async function POST(req: NextRequest) {
   const { data: booking } = await admin
     .from('booking_intents')
     .select(
-      `${RELEASE_COLUMNS}, sender_id, traveler_user_id, traveler_trip_id, shipping_request_id, status, pickup_confirmed_at, received_confirmed_at, item_title`
+      `${RELEASE_COLUMNS}, sender_id, traveler_user_id, traveler_trip_id, shipping_request_id, status, pickup_confirmed_at, received_confirmed_at, item_title, item_category, pickup_city, destination_city`
     )
     .eq('id', body.bookingIntentId)
     .maybeSingle();
@@ -203,13 +204,22 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({
-    ok: true,
-    // What the sender is owed, and by whom, in the only two shapes there are.
-    money: released
-      ? 'hold_released'
-      : booking.payment_status === 'captured'
-      ? 'under_review'
-      : 'none',
+  // What the sender is owed, and by whom, in the only two shapes there are.
+  const money = released
+    ? 'hold_released'
+    : booking.payment_status === 'captured'
+    ? 'under_review'
+    : 'none';
+
+  // Confirm it to the sender: before this they heard nothing at all, and a
+  // captured payment waited in the operator's list without a word to them.
+  // A hold we failed to void is told as released, like /api/trip/cancel does:
+  // it lapses on its own and no charge is ever taken from it.
+  await sendSenderCancelledEmail(booking, {
+    reason: body.reason,
+    money: booking.payment_status === 'authorized' ? 'hold_released' : money,
+    amountCents: booking.payment_amount ?? 0,
   });
+
+  return NextResponse.json({ ok: true, money });
 }

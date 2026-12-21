@@ -796,3 +796,58 @@ export function payoutBankRefusedEmail(input: In<'payoutBankRefusedEmail'>) {
     ],
   });
 }
+
+// ---- cancellation and refund, sender side ------------------------------------
+
+export function bookingCancelledBySenderEmail(input: In<'bookingCancelledBySenderEmail'>) {
+  const route = routeOf(input.pickupCity, input.destinationCity);
+  const amount = eur(input.amountCents / 100);
+  const reasonLine =
+    input.reason === 'traveller_unresponsive'
+      ? ' You told us the traveler was not responding: that is the reason we have recorded.'
+      : input.reason === 'handover_not_agreed'
+      ? ' You told us you could not agree on the handover with the traveler: that is the reason we have recorded.'
+      : '';
+  return email({
+    subject: `Cancellation confirmed · ${route}`,
+    preheader: `Your booking ${route} is cancelled: here is what happens next`,
+    eyebrow: 'Booking cancelled',
+    title: 'Your cancellation is confirmed',
+    hello: greet(input.senderFirstName),
+    blocks: [
+      para(`We confirm that your booking for ${input.itemLabel} (${route}) is cancelled.${reasonLine}`),
+      input.money === 'hold_released' && note('You have not been charged.', 'The hold on your card has been released: if your bank still shows it, it will disappear within a few days.', 'lavender'),
+      input.money === 'under_review' &&
+        note(
+          `Your ${amount} payment is under review.`,
+          'The traveler had already accepted your parcel, so the refund is not automatic: our team is reviewing the cancellation and will get back to you. If a refund is made, you will receive a confirmation email.',
+          'lavender'
+        ),
+      button('View my booking', input.bookingUrl),
+      small('A question, or something to send us? Just reply to this email.'),
+    ],
+  });
+}
+
+export function refundIssuedSenderEmail(input: In<'refundIssuedSenderEmail'>) {
+  const route = routeOf(input.pickupCity, input.destinationCity);
+  const amount = eur(input.refundedCents / 100);
+  const partial = input.refundedCents < input.paidCents;
+  return email({
+    subject: `Refund of ${amount} issued`,
+    preheader: `${amount} is on its way back to your card within 5 to 10 business days`,
+    eyebrow: 'Refund issued',
+    eyebrowColor: BRAND.mint,
+    title: `We have refunded you ${amount}`,
+    hello: greet(input.senderFirstName),
+    blocks: [
+      para(`Your booking for ${input.itemLabel} (${route}) has been refunded.`),
+      facts([
+        ['Amount', `${partial ? `${amount} (of ${eur(input.paidCents / 100)} paid)` : amount} to the card you paid with`],
+        ['Timing', '5 to 10 business days, depending on your bank'],
+      ]),
+      button('View my booking', input.bookingUrl),
+      small('Not seeing it after that? Reply to this email and we will check with you.'),
+    ],
+  });
+}
