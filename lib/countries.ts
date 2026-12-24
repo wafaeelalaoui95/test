@@ -104,6 +104,15 @@ export const COUNTRIES: Country[] = [
   { code: 'HR', name_fr: 'Croatie', name_en: 'Croatia', flag: '🇭🇷', cities: ['Zagreb'], lat: 45.1, lng: 15.2 },
   { code: 'LU', name_fr: 'Luxembourg', name_en: 'Luxembourg', flag: '🇱🇺', cities: ['Luxembourg'], lat: 49.8, lng: 6.1 },
   { code: 'CH', name_fr: 'Suisse', name_en: 'Switzerland', flag: '🇨🇭', cities: ['Genève', 'Zurich', 'Bâle'], lat: 46.8, lng: 8.2 },
+  { code: 'UA', name_fr: 'Ukraine', name_en: 'Ukraine', flag: '🇺🇦', cities: ['Kiev'], lat: 48.4, lng: 31.2 },
+  {
+    code: 'RU',
+    name_fr: 'Russie',
+    name_en: 'Russia',
+    flag: '🇷🇺',
+    cities: ['Moscou', 'Saint-Pétersbourg', 'Kazan', 'Sotchi', 'Ekaterinbourg', 'Novossibirsk'],
+    lat: 61.5, lng: 105.3,
+  },
   {
     code: 'CA',
     name_fr: 'Canada',
@@ -276,6 +285,9 @@ const CITY_EN: Record<string, string> = {
   Varsovie: 'Warsaw', Bucarest: 'Bucharest',
   // Suisse
   'Genève': 'Geneva', 'Bâle': 'Basel',
+  // Ukraine, Russie
+  Kiev: 'Kyiv', Moscou: 'Moscow', 'Saint-Pétersbourg': 'Saint Petersburg',
+  Sotchi: 'Sochi', Ekaterinbourg: 'Yekaterinburg', Novossibirsk: 'Novosibirsk',
   // Canada
   'Montréal': 'Montreal',
   // Algérie
@@ -324,6 +336,7 @@ const CITY_L10N: Record<string, Record<string, string>> = {
     Alger: 'Argel', Oran: 'Orán', Constantine: 'Constantina', Tunis: 'Túnez', Djerba: 'Yerba',
     'Le Caire': 'El Cairo', Alexandrie: 'Alejandría', 'Charm el-Cheikh': 'Sharm el-Sheij',
     Beyrouth: 'Beirut', 'Dubaï': 'Dubái', 'Abu Dhabi': 'Abu Dabi',
+    Kiev: 'Kiev', Moscou: 'Moscú', 'Saint-Pétersbourg': 'San Petersburgo', Kazan: 'Kazán', Ekaterinbourg: 'Ekaterimburgo',
     Riyad: 'Riad', Djeddah: 'Yeda', 'Médine': 'Medina',
     Sydney: 'Sídney', 'Adélaïde': 'Adelaida',
   },
@@ -342,6 +355,8 @@ const CITY_L10N: Record<string, Record<string, string>> = {
     Alger: 'Algier', 'Le Caire': 'Kairo', Alexandrie: 'Alexandria', 'Charm el-Cheikh': 'Scharm el-Scheich',
     Beyrouth: 'Beirut', 'Dubaï': 'Dubai',
     Riyad: 'Riad', Djeddah: 'Dschidda', 'Médine': 'Medina',
+    Kiev: 'Kyjiw', Moscou: 'Moskau', 'Saint-Pétersbourg': 'Sankt Petersburg', Kazan: 'Kasan', Sotchi: 'Sotschi',
+    Ekaterinbourg: 'Jekaterinburg', Novossibirsk: 'Nowosibirsk',
   },
   nl: {
     Strasbourg: 'Straatsburg',
@@ -358,6 +373,7 @@ const CITY_L10N: Record<string, Record<string, string>> = {
     Alger: 'Algiers', 'Le Caire': 'Caïro', Alexandrie: 'Alexandrië', 'Charm el-Cheikh': 'Sharm-el-Sheikh',
     Beyrouth: 'Beiroet', 'Dubaï': 'Dubai',
     Riyad: 'Riyad', Djeddah: 'Djedda', 'Médine': 'Medina',
+    Kiev: 'Kyiv', Moscou: 'Moskou', 'Saint-Pétersbourg': 'Sint-Petersburg', Sotchi: 'Sotsji', Ekaterinbourg: 'Jekaterinenburg',
   },
   // Italian and Portuguese: same rule. Some entries repeat the stored name
   // (Bruxelles, Londres…) only to stop the English fallback from kicking in.
@@ -377,6 +393,7 @@ const CITY_L10N: Record<string, Record<string, string>> = {
     'Le Caire': 'Il Cairo', Alexandrie: 'Alessandria d’Egitto', 'Charm el-Cheikh': 'Sharm el-Sheikh',
     Beyrouth: 'Beirut', 'Dubaï': 'Dubai',
     Riyad: 'Riad', Djeddah: 'Gedda', 'Médine': 'Medina',
+    Kiev: 'Kiev', Moscou: 'Mosca', 'Saint-Pétersbourg': 'San Pietroburgo', Ekaterinbourg: 'Ekaterinburg',
   },
   pt: {
     Marseille: 'Marselha', Bordeaux: 'Bordéus', Strasbourg: 'Estrasburgo',
@@ -396,6 +413,7 @@ const CITY_L10N: Record<string, Record<string, string>> = {
     'Le Caire': 'Cairo', Alexandrie: 'Alexandria', 'Charm el-Cheikh': 'Sharm el-Sheikh',
     Beyrouth: 'Beirute', 'Dubaï': 'Dubai',
     Riyad: 'Riade', Djeddah: 'Jidá', 'Médine': 'Medina',
+    Kiev: 'Kiev', Moscou: 'Moscovo', 'Saint-Pétersbourg': 'São Petersburgo', Ekaterinbourg: 'Ecaterimburgo',
     'Adélaïde': 'Adelaide', Canberra: 'Camberra',
   },
   // Arabic: every city, since a Latin-script name in an Arabic sentence
@@ -416,6 +434,8 @@ const CITY_L10N: Record<string, Record<string, string>> = {
     Oslo: 'أوسلو', Stockholm: 'ستوكهولم', Varsovie: 'وارسو', Budapest: 'بودابست', Helsinki: 'هلسنكي',
     Bucarest: 'بوخارست', Prague: 'براغ', Sofia: 'صوفيا', Zagreb: 'زغرب', Luxembourg: 'لوكسمبورغ',
     'Genève': 'جنيف', Zurich: 'زيورخ', 'Bâle': 'بازل',
+    Kiev: 'كييف', Moscou: 'موسكو', 'Saint-Pétersbourg': 'سانت بطرسبرغ', Kazan: 'قازان', Sotchi: 'سوتشي',
+    Ekaterinbourg: 'يكاترينبورغ', Novossibirsk: 'نوفوسيبيرسك',
     'Montréal': 'مونتريال', Toronto: 'تورونتو', Vancouver: 'فانكوفر', Calgary: 'كالغاري', Ottawa: 'أوتاوا',
     'New York': 'نيويورك', 'Los Angeles': 'لوس أنجلوس', Chicago: 'شيكاغو', Miami: 'ميامي',
     Boston: 'بوسطن', Washington: 'واشنطن', 'San Francisco': 'سان فرانسيسكو', Houston: 'هيوستن',
@@ -510,6 +530,12 @@ export const CITY_COORDS: Record<string, { lat: number; lng: number }> = {
   // Suisse
   'Genève': { lat: 46.2, lng: 6.1 }, Zurich: { lat: 47.4, lng: 8.5 },
   'Bâle': { lat: 47.6, lng: 7.6 },
+  // Ukraine
+  Kiev: { lat: 50.5, lng: 30.5 },
+  // Russie
+  Moscou: { lat: 55.8, lng: 37.6 }, 'Saint-Pétersbourg': { lat: 59.9, lng: 30.3 },
+  Kazan: { lat: 55.8, lng: 49.1 }, Sotchi: { lat: 43.6, lng: 39.7 },
+  Ekaterinbourg: { lat: 56.8, lng: 60.6 }, Novossibirsk: { lat: 55.0, lng: 82.9 },
   // Canada
   'Montréal': { lat: 45.5, lng: -73.6 }, Toronto: { lat: 43.7, lng: -79.4 },
   Vancouver: { lat: 49.3, lng: -123.1 }, Calgary: { lat: 51.0, lng: -114.1 },

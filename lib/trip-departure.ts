@@ -18,6 +18,8 @@ const COUNTRY_ZONE: Record<string, string> = {
   DK: 'Europe/Copenhagen', NO: 'Europe/Oslo', SE: 'Europe/Stockholm', PL: 'Europe/Warsaw',
   HU: 'Europe/Budapest', FI: 'Europe/Helsinki', RO: 'Europe/Bucharest', CZ: 'Europe/Prague',
   BG: 'Europe/Sofia', HR: 'Europe/Zagreb', LU: 'Europe/Luxembourg', CH: 'Europe/Zurich',
+  // Russia: Moscow time by default, the cities further east are below.
+  UA: 'Europe/Kiev', RU: 'Europe/Moscow',
   DZ: 'Africa/Algiers', TN: 'Africa/Tunis', EG: 'Africa/Cairo', LB: 'Asia/Beirut',
   AE: 'Asia/Dubai', QA: 'Asia/Qatar', SA: 'Asia/Riyadh',
   // Bali's zone, the only Indonesian hub listed. Australia: Sydney by default.
@@ -34,6 +36,7 @@ const CITY_ZONE: Record<string, string> = {
   Sydney: 'Australia/Sydney', Canberra: 'Australia/Sydney', Melbourne: 'Australia/Melbourne',
   Brisbane: 'Australia/Brisbane', 'Gold Coast': 'Australia/Brisbane',
   Perth: 'Australia/Perth', 'Adélaïde': 'Australia/Adelaide',
+  Ekaterinbourg: 'Asia/Yekaterinburg', Novossibirsk: 'Asia/Novosibirsk',
 };
 
 function zoneFor(country?: string | null, city?: string | null): string {

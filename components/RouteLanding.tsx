@@ -24,7 +24,7 @@ const same = (a: string | null | undefined, b: string) => (a ?? '').trim().toLow
 // without a country — "this city belongs to that country".
 // Country groups a page can match on, e.g. "every trip to Europe".
 const GROUPS: Record<string, string[]> = {
-  EUROPE: ['FR', 'BE', 'ES', 'NL', 'IT', 'DE', 'GB', 'PT', 'IE', 'GR', 'AT', 'DK', 'NO', 'SE', 'PL', 'HU', 'FI', 'RO', 'CZ', 'BG', 'HR', 'LU'],
+  EUROPE: ['FR', 'BE', 'ES', 'NL', 'IT', 'DE', 'GB', 'PT', 'IE', 'GR', 'AT', 'DK', 'NO', 'SE', 'PL', 'HU', 'FI', 'RO', 'CZ', 'BG', 'HR', 'LU', 'UA'],
 };
 
 function inCountry(country: string | null | undefined, city: string, code: string): boolean {
