@@ -105,14 +105,8 @@ export const COUNTRIES: Country[] = [
   { code: 'LU', name_fr: 'Luxembourg', name_en: 'Luxembourg', flag: '🇱🇺', cities: ['Luxembourg'], lat: 49.8, lng: 6.1 },
   { code: 'CH', name_fr: 'Suisse', name_en: 'Switzerland', flag: '🇨🇭', cities: ['Genève', 'Zurich', 'Bâle'], lat: 46.8, lng: 8.2 },
   { code: 'UA', name_fr: 'Ukraine', name_en: 'Ukraine', flag: '🇺🇦', cities: ['Kiev'], lat: 48.4, lng: 31.2 },
-  {
-    code: 'RU',
-    name_fr: 'Russie',
-    name_en: 'Russia',
-    flag: '🇷🇺',
-    cities: ['Moscou', 'Saint-Pétersbourg', 'Kazan', 'Sotchi', 'Ekaterinbourg', 'Novossibirsk'],
-    lat: 61.5, lng: 105.3,
-  },
+  // Russia (RU) is hidden until the sanctions question is answered. Its city
+  // names, coordinates and time zones are kept so it can be put back here.
   {
     code: 'CA',
     name_fr: 'Canada',
