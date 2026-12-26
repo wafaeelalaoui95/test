@@ -6,6 +6,7 @@ import { syncRequestVisibility } from '@/lib/listings';
 import { bookingPurchaseChargeCents } from '@/lib/purchase';
 import { offerTripHasLeft } from '@/lib/offer-expiry';
 import { creditMismatch, intentPriceCents } from '@/lib/credits';
+import { notifyOfferPaid } from '@/lib/booking-confirmed-notify';
 
 /**
  * POST /api/booking/record-authorization
@@ -169,6 +170,14 @@ export async function POST(req: NextRequest) {
   // travellers.
   await syncRequestVisibility(body.bookingIntentId);
 
+  // Tell the traveller (with their pickup code) and the sender. Nothing did:
+  // the confirmation emails only left when a TRAVELLER accepted, so one whose
+  // offer was paid heard nothing. Runs alongside the capture and is awaited
+  // below, because the function stops once it has answered. Never throws.
+  // Not again when a booking already confirmed is recorded a second time.
+  const notified =
+    intent.status === 'confirmed' ? Promise.resolve() : notifyOfferPaid(body.bookingIntentId);
+
   // Take the money now — see the note at the top of this file.
   try {
     const captured = await getStripe().paymentIntents.capture(pi.id);
@@ -182,6 +191,7 @@ export async function POST(req: NextRequest) {
       // column. The webhook reconciles if configured.
       console.error('[record-authorization] captured but DB sync failed:', capErr.message);
     }
+    await notified;
     return NextResponse.json({ ok: true, captured: true });
   } catch (e: any) {
     // The booking stands, authorised. Not fatal to the sender — their card is
@@ -192,6 +202,7 @@ export async function POST(req: NextRequest) {
       body.bookingIntentId,
       e?.message
     );
+    await notified;
     return NextResponse.json({ ok: true, captured: false });
   }
 }
