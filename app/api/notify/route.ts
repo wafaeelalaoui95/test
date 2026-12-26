@@ -18,6 +18,7 @@ import { createClient } from '@supabase/supabase-js';
 import { getServerClient } from '@/lib/supabase/server';
 import { getResend, FROM_EMAIL } from '@/lib/email/resend';
 import { travelerNetFromTotal, formatName } from '@/lib/utils';
+import { bookingPurchaseChargeCents } from '@/lib/purchase';
 import { emailTemplates } from '@/lib/email';
 import { anItem, emailDate, emailLang, quoted, yourItem } from '@/lib/email/language';
 import { getSiteUrl } from '@/lib/site-url';
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
    const { data: booking, error: bookingErr } = await supabase
       .from('booking_intents')
       .select(
-        'id, sender_id, traveler_user_id, traveler_trip_id, pickup_city, destination_city, proposed_price, item_title, item_category, item_description, shipping_request_id, initiated_by, pickup_code, delivery_code, status, payment_intent_id, created_at'
+        'id, sender_id, traveler_user_id, traveler_trip_id, pickup_city, destination_city, proposed_price, purchase_budget_eur, traveler_message, item_title, item_category, item_description, shipping_request_id, initiated_by, pickup_code, delivery_code, status, payment_intent_id, created_at'
       )
       .eq('id', body.bookingId)
       .maybeSingle();
@@ -130,12 +131,27 @@ export async function POST(req: Request) {
     // Build the template based on the event
     let template: { subject: string; html: string; text: string };
     if (body.event === 'sender-got-proposal') {
+      // An offer does not copy the title the sender gave the parcel: it stays
+      // on their request.
+      let itemTitle: string | null = booking.item_title;
+      if (!itemTitle?.trim() && booking.shipping_request_id) {
+        const { data: request } = await supabase
+          .from('shipping_requests')
+          .select('item_title')
+          .eq('id', booking.shipping_request_id)
+          .maybeSingle();
+        itemTitle = request?.item_title ?? null;
+      }
       template = emails.senderGotProposalEmail({
         senderFirstName: firstName(senderProfile?.full_name),
         travelerFirstName: firstName(travelerProfile?.full_name),
         pickupCity: booking.pickup_city,
         destinationCity: booking.destination_city,
-        proposedPrice: booking.proposed_price,
+        itemLabel: yourItem(itemTitle, booking.item_category, lang),
+        // Same total as the payment window it opens.
+        amountToPay:
+          Math.round(Number(booking.proposed_price) * 100 + bookingPurchaseChargeCents(booking)) / 100,
+        travelerMessage: booking.traveler_message,
         bookingId: booking.id,
       });
     } else if (body.event === 'traveler-got-booking') {

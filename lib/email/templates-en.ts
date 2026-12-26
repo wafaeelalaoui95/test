@@ -99,6 +99,18 @@ function note(title: string, body: string, tone: NoteTone = 'plain'): Block {
   };
 }
 
+/** Words a member wrote: escaped as they are, no **bold** markup, line breaks kept. */
+function travelerMessage(label: string, message: string): Block {
+  return {
+    html: box(
+      `<p style="margin:0 0 6px;font-size:13px;color:${BRAND.inkSoft};">${escapeHtml(label)}</p>
+       <p style="margin:0;font-size:15px;color:${BRAND.ink};line-height:1.6;">“${escapeHtml(message).replace(/\r?\n/g, '<br>')}”</p>`,
+      NOTE_STYLE.plain
+    ),
+    text: `${label}:\n“${message}”`,
+  };
+}
+
 function code(label: string, value: string, background: string = BRAND.lavenderLight): Block {
   return {
     html: box(
@@ -186,17 +198,17 @@ const identityNotice = () =>
 export function senderGotProposalEmail(input: In<'senderGotProposalEmail'>) {
   const traveler = input.travelerFirstName || 'A traveler';
   const route = routeOf(input.pickupCity, input.destinationCity);
+  const message = input.travelerMessage?.trim();
   return email({
     subject: `${traveler} can carry your parcel · ${route}`,
     preheader: `An offer on your request ${route}`,
-    eyebrow: 'New offer',
     title: `${traveler} can carry your parcel`,
     hello: greet(input.senderFirstName),
     blocks: [
-      para(`Good news: ${input.travelerFirstName || 'a traveler'} saw your request and is offering to take care of it.`),
-      facts([['Route', route], ['Proposed price', eur(input.proposedPrice)]]),
-      button('View the offer', `${BASE_URL}/me`),
-      small('The offer is waiting in your account. You can accept or decline it.'),
+      para(`Good news: ${input.travelerFirstName || 'a traveler'} saw your request and agrees to carry ${input.itemLabel} at the price you set.`),
+      !!message && travelerMessage(input.travelerFirstName ? `Message from ${input.travelerFirstName}` : 'Their message', message),
+      button(`Accept and pay ${eur(input.amountToPay)}`, `${BASE_URL}/me?tab=sends&pay=${input.bookingId}`),
+      small(`Once you accept, chat directly with ${input.travelerFirstName || 'the traveler'} on Jibly.`),
     ],
   });
 }

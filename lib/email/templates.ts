@@ -112,51 +112,67 @@ export function senderGotProposalEmail(input: {
   travelerFirstName: string | null;
   pickupCity: string;
   destinationCity: string;
-  proposedPrice: number;
+  /** The sender's own words for the parcel, quoted — see yourItem(). */
+  itemLabel: string;
+  /** Everything the sender will be charged: price, Jibly fee, item budget. */
+  amountToPay: number;
+  /** What the traveller wrote with the offer, shown when there is something. */
+  travelerMessage: string | null;
   bookingId: string;
 }) {
   const hello = greet(input.senderFirstName);
   const travelerName = input.travelerFirstName || 'Un voyageur';
   const route = `${input.pickupCity} → ${input.destinationCity}`;
-  const url = `${BASE_URL}/me`;
+  // Opens the payment of this very offer (see `pay` in MePageClient).
+  const url = `${BASE_URL}/me?tab=sends&pay=${input.bookingId}`;
+  const cta = `Accepter et payer ${eur(input.amountToPay)}`;
+  const message = input.travelerMessage?.trim();
+  const messageLabel = input.travelerFirstName
+    ? `Message de ${input.travelerFirstName}`
+    : 'Son message';
 
-  const content = `
-    <p style="margin:0 0 8px;font-size:13px;color:${BRAND.lavender};font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">Nouvelle offre</p>
-    <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;color:${BRAND.ink};letter-spacing:-0.01em;line-height:1.3;">
-      ${travelerName} peut transporter votre colis
-    </h1>
-    <p style="margin:0 0 24px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
-      ${hello}<br>
-      Bonne nouvelle : ${travelerName} a vu votre demande et propose de s’en charger.
-    </p>
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${BRAND.lavenderLight};border-radius:12px;margin-bottom:24px;">
+  const messageBlock = message
+    ? `
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#FAF7F2;border-radius:12px;margin-bottom:24px;">
       <tr>
         <td style="padding:18px 20px;">
-          <p style="margin:0 0 6px;font-size:13px;color:${BRAND.inkSoft};">Trajet</p>
-          <p style="margin:0 0 14px;font-size:17px;font-weight:600;color:${BRAND.ink};">${route}</p>
-          <p style="margin:0 0 6px;font-size:13px;color:${BRAND.inkSoft};">Prix proposé</p>
-          <p style="margin:0;font-size:17px;font-weight:600;color:${BRAND.ink};">${eur(input.proposedPrice)}</p>
+          <p style="margin:0 0 6px;font-size:13px;color:${BRAND.inkSoft};">${escapeHtml(messageLabel)}</p>
+          <p style="margin:0;font-size:15px;color:${BRAND.ink};line-height:1.6;">« ${escapeHtml(message).replace(/\r?\n/g, '<br>')} »</p>
         </td>
       </tr>
-    </table>
+    </table>`
+    : '';
+
+  const intro = `Bonne nouvelle : ${input.travelerFirstName || 'un voyageur'} a vu votre demande et accepte de transporter ${input.itemLabel} au prix que vous avez fixé.`;
+  const chatNote = `Une fois l’offre acceptée, discutez directement avec ${input.travelerFirstName || 'le voyageur / la voyageuse'} sur Jibly.`;
+
+  const content = `
+    <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;color:${BRAND.ink};letter-spacing:-0.01em;line-height:1.3;">
+      ${escapeHtml(travelerName)} peut transporter votre colis
+    </h1>
+    <p style="margin:0 0 24px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
+      ${escapeHtml(hello)}<br>
+      ${escapeHtml(intro)}
+    </p>
+    ${messageBlock}
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
       <tr>
         <td style="background:${BRAND.ink};border-radius:999px;">
           <a href="${url}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
-            Voir l’offre
+            ${cta}
           </a>
         </td>
       </tr>
     </table>
     <p style="margin:24px 0 0;font-size:13px;color:${BRAND.inkMuted};line-height:1.6;">
-      L’offre vous attend dans votre espace. Vous pouvez l’accepter ou la refuser.
+      ${escapeHtml(chatNote)}
     </p>
   `;
 
   return {
     subject: `${travelerName} peut transporter votre colis · ${route}`,
-    html: wrapHtml(content, `Une offre sur votre demande ${route}`),
-    text: `${hello}\n\n${travelerName} peut transporter votre colis ${route} pour ${eur(input.proposedPrice)}.\n\nVoir l’offre : ${url}\n\n— L’équipe Jibly`,
+    html: wrapHtml(content, `Une offre sur votre demande ${escapeHtml(route)}`),
+    text: `${hello}\n\n${intro}\n\n${message ? `${messageLabel} :\n« ${message} »\n\n` : ''}${cta} : ${url}\n\n${chatNote}\n\n— L’équipe Jibly`,
   };
 }
 

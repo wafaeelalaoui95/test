@@ -313,6 +313,20 @@ export default function MyPage(
     }
   }, [incomingIntents, myProposals, detailsFor]);
 
+  // The "Accepter et payer" button of the offer email: ?pay=<id> opens the
+  // payment of that offer. Only while it still waits on the sender — an offer
+  // already paid, declined or withdrawn just shows the Sends tab.
+  useEffect(() => {
+    if (typeof window === 'undefined' || myBookings.length === 0) return;
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get('pay');
+    if (!id) return;
+    const offer = myBookings.find((b) => b.id === id);
+    if (offer && awaitingParty(offer) === 'sender') setProposalToPay(offer);
+    url.searchParams.delete('pay');
+    window.history.replaceState({}, '', url.toString());
+  }, [myBookings]);
+
   // Chat modal — pick a booking to open. We stash everything the modal
   // needs so it doesn't have to re-query.
   const [chatTarget, setChatTarget] = useState<{
@@ -1922,7 +1936,9 @@ function BookingCard({
 
   return (
     <div className={`bg-white rounded-xl px-3 py-2.5 border ${isTravelerProposal ? 'border-lavender-300' : 'border-ink-50'}`}>
-      <div className="flex items-center gap-3">
+      {/* On a phone the buttons take their own row: beside the text they left
+          it about 40px, which cut every word down to "D…". */}
+      <div className="flex flex-wrap md:flex-nowrap items-center gap-3">
         <div className="flex-shrink-0 w-8 h-8 rounded-full bg-cream-100 flex items-center justify-center text-[15px]">
           {cat?.icon}
         </div>
@@ -1930,10 +1946,10 @@ function BookingCard({
             sender's own parcels, so the traveller is the answer to a later
             question. */}
         <div className="flex-1 min-w-0 flex items-center gap-1.5 text-[13px] flex-wrap">
-          <span className="font-semibold text-ink-600 truncate">
+          <span className="w-full md:w-auto font-semibold text-ink-600 truncate">
             {booking.item_title || (cat ? t[cat.labelKey] : booking.item_category)}
           </span>
-          <span className="text-ink-300">·</span>
+          <span className="hidden md:inline text-ink-300">·</span>
           <span className="text-ink-500 truncate">{cityDisplayName(booking.pickup_city, locale)} → {cityDisplayName(booking.destination_city, locale)}</span>
           <span className="text-ink-300">·</span>
           <span className="font-semibold text-ink-600 num-display">{formatEuros(booking.proposed_price)}</span>
@@ -1954,24 +1970,24 @@ function BookingCard({
 
         {/* Actions inline */}
         {isTravelerProposal && onAcceptProposal && onDeclineProposal && (
-          <div className="flex-shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
+          <div className="w-full md:w-auto flex-shrink-0 flex items-center gap-2 md:gap-1.5 flex-wrap md:justify-end">
             {canCounter && (
               <button
                 onClick={() => setCounterOpen(true)}
-                className="px-3 py-1.5 text-[12px] font-semibold text-lavender-700 bg-lavender-100 hover:bg-lavender-200 rounded-full transition-colors"
+                className="flex-1 md:flex-none whitespace-nowrap px-3 py-2.5 md:py-1.5 text-[13px] md:text-[12px] font-semibold text-lavender-700 bg-lavender-100 hover:bg-lavender-200 rounded-full transition-colors"
               >
                 {t.neg_counter}
               </button>
             )}
             <button
               onClick={() => onDeclineProposal(booking.id)}
-              className="px-3 py-1.5 text-[12px] font-medium text-ink-500 hover:text-ink-600 bg-cream-100 hover:bg-cream-200 rounded-full transition-colors"
+              className="flex-1 md:flex-none whitespace-nowrap px-3 py-2.5 md:py-1.5 text-[13px] md:text-[12px] font-medium text-ink-500 hover:text-ink-600 bg-cream-100 hover:bg-cream-200 rounded-full transition-colors"
             >
               {t.me2_decline}
             </button>
             <button
               onClick={() => onAcceptProposal(booking)}
-              className="px-3 py-1.5 text-[12px] font-semibold text-cream-50 bg-ink-500 hover:bg-ink-600 rounded-full transition-colors"
+              className="order-first md:order-none w-full md:w-auto whitespace-nowrap px-3 py-2.5 md:py-1.5 text-[13px] md:text-[12px] font-semibold text-cream-50 bg-ink-500 hover:bg-ink-600 rounded-full transition-colors"
             >
               {t.me2_pay.replace('{amount}', formatEuros(booking.proposed_price))}
             </button>
@@ -4743,7 +4759,7 @@ function IntentCardInline({
 
   return (
     <>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap md:flex-nowrap items-center gap-3">
         <div className="flex-shrink-0 w-8 h-8 rounded-full bg-lavender-100 flex items-center justify-center font-bold text-[12px] text-lavender-700">
           {senderInitial}
         </div>
@@ -4794,7 +4810,7 @@ function IntentCardInline({
         )}
 
         {showDeliver && (
-          <div className="flex-shrink-0 flex items-center gap-1.5">
+          <div className="w-full md:w-auto flex-shrink-0 flex items-center justify-end gap-1.5">
             <button
               onClick={() => onOpenChat(intent)}
               className="px-2.5 py-1.5 rounded-full bg-cream-100 hover:bg-cream-200 text-ink-500 text-[12px] transition-colors"
@@ -4822,7 +4838,7 @@ function IntentCardInline({
         )}
 
         {showDeliveryHandoff && (
-          <div className="flex-shrink-0 flex items-center gap-1.5">
+          <div className="w-full md:w-auto flex-shrink-0 flex items-center justify-end gap-1.5">
             <button
               onClick={() => onOpenChat(intent)}
               className="px-2.5 py-1.5 rounded-full bg-cream-100 hover:bg-cream-200 text-ink-500 text-[12px] transition-colors"
