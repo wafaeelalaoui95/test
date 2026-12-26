@@ -34,7 +34,7 @@ import {
   TRAVELER_HIGH_EUR,
 } from '@/lib/constants';
 import { cityDisplayName } from '@/lib/countries';
-import { formatShortDate, displayName, nameInitial, formatEuros } from '@/lib/utils';
+import { formatShortDate, displayName, nameInitial, formatEuros, priceBreakdown } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/context';
 import { userMessage } from '@/lib/user-error';
 import { useAuth } from '@/lib/supabase/auth-provider';
@@ -1430,7 +1430,10 @@ function InstantProposeModal({
         item_category: request.item_category,
         item_description: request.item_description,
         // Price locked to sender's budget. No negotiation in this flow.
-        proposed_price: request.budget,
+        // budget is what the TRAVELER receives; proposed_price is what the sender
+        // PAYS, fee included. Passing the budget as is took the fee out of the
+        // traveler's share (same as RespondToRequestModal).
+        proposed_price: priceBreakdown(request.budget).total,
         pickup_city: request.pickup_city,
         destination_city: request.destination_city,
         payment_status: 'unpaid', // sender pays after accepting
