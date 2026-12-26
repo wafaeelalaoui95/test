@@ -325,18 +325,24 @@ export function purchaseReportedSenderEmail(input: In<'purchaseReportedSenderEma
 export function bookingConfirmedTravelerEmail(input: In<'bookingConfirmedTravelerEmail'>) {
   const sender = input.senderFirstName || 'the sender';
   const route = routeOf(input.pickupCity, input.destinationCity);
+  const title = input.offerAccepted
+    ? `${input.senderFirstName || 'The sender'} accepted your offer`
+    : 'It’s confirmed';
   return email({
-    subject: `Confirmed · ${route} · handover code ${input.code}`,
-    preheader: `You are carrying a parcel for ${sender}: here is your handover code`,
+    subject: input.offerAccepted
+      ? `${title} · ${route}`
+      : `Confirmed · ${route} · handover code ${input.code}`,
+    preheader: `You are carrying a parcel for ${sender}: agree on the meeting place in the Jibly chat`,
     eyebrow: 'Confirmed',
     eyebrowColor: BRAND.mint,
-    title: 'It’s confirmed',
+    title,
     hello: greet(input.travelerFirstName),
     blocks: [
+      para(`${input.offerAccepted ? 'Good news: the payment is made and the booking is confirmed. ' : ''}**Talk directly with ${sender} in the Jibly chat to agree on the meeting place and time for handing over the parcel.**`),
       para(`You are carrying a parcel for ${sender}. Here is your **handover code**. Give it to ${sender} when the parcel is handed to you: it is the proof that the handover took place. Only share it once the parcel is in your hands.`),
       code('Handover code', input.code, '#E6F5EE'),
       facts([['Route', route], ['You will receive', eur(input.travelerReceives)]], '#FAF7F2'),
-      button('View my trips', `${BASE_URL}/me`),
+      button(input.senderFirstName ? `Message ${input.senderFirstName}` : 'Open the chat', `${BASE_URL}/me?chat=${input.bookingId}`),
       small('**On arrival**, the person receiving the parcel gives you a second code: the delivery code. Enter it in the app to release your payment. Keep your handover code to yourself until you collect the parcel.'),
     ],
   });

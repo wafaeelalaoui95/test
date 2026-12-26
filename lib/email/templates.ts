@@ -546,20 +546,30 @@ export function bookingConfirmedTravelerEmail(input: {
   travelerReceives: number;
   code: string;
   bookingId: string;
+  /** The sender accepted (and paid) the traveller's own offer. */
+  offerAccepted?: boolean;
 }) {
   const hello = greet(input.travelerFirstName);
   const senderMid = input.senderFirstName || 'l’expéditeur';
   const toSender = input.senderFirstName ? `à ${input.senderFirstName}` : 'à l’expéditeur';
   const route = `${input.pickupCity} → ${input.destinationCity}`;
-  const url = `${BASE_URL}/me`;
+  // Opens the conversation with the sender.
+  const url = `${BASE_URL}/me?chat=${input.bookingId}`;
+  const title = input.offerAccepted
+    ? `${input.senderFirstName || 'L’expéditeur'} a accepté votre offre`
+    : 'C’est confirmé';
+  const chatLine = `Parlez directement avec ${senderMid} sur le chat Jibly pour convenir du lieu de rencontre et de l’heure de remise du colis.`;
 
   const content = `
     <p style="margin:0 0 8px;font-size:13px;color:${BRAND.mint};font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">Confirmé</p>
     <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;color:${BRAND.ink};letter-spacing:-0.01em;line-height:1.3;">
-      C’est confirmé
+      ${title}
     </h1>
     <p style="margin:0 0 24px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
       ${hello}<br>
+      ${input.offerAccepted ? 'Bonne nouvelle : le paiement est fait et la réservation est confirmée. ' : ''}<strong>${chatLine}</strong>
+    </p>
+    <p style="margin:0 0 24px;font-size:15px;color:${BRAND.inkSoft};line-height:1.6;">
       Voici votre <strong>code de remise</strong>. Donnez-le ${toSender} au moment où le colis vous est remis : c’est la preuve que la remise a bien eu lieu. Ne le communiquez qu’une fois le colis entre vos mains.
     </p>
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#E6F5EE;border-radius:12px;margin-bottom:24px;">
@@ -584,7 +594,7 @@ export function bookingConfirmedTravelerEmail(input: {
       <tr>
         <td style="background:${BRAND.ink};border-radius:999px;">
           <a href="${url}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
-            Voir mes trajets
+            ${input.senderFirstName ? `Écrire à ${input.senderFirstName}` : 'Ouvrir le chat'}
           </a>
         </td>
       </tr>
@@ -595,9 +605,11 @@ export function bookingConfirmedTravelerEmail(input: {
   `;
 
   return {
-    subject: `Confirmé · ${route} · code de remise ${input.code}`,
-    html: wrapHtml(content, `Vous transportez un colis pour ${senderMid} : voici votre code de remise`),
-    text: `${hello}\n\nVous transportez un colis pour ${senderMid} sur le trajet ${route}.\n\nVotre code de remise : ${input.code}\nDonnez-le ${toSender} au moment où le colis vous est remis.\n\nÀ l’arrivée, la personne qui réceptionne le colis vous donne un second code : le code de livraison. Saisissez-le dans l’application pour débloquer votre paiement.\n\nVoir mes trajets : ${url}\n\n— L’équipe Jibly`,
+    subject: input.offerAccepted
+      ? `${title} · ${route}`
+      : `Confirmé · ${route} · code de remise ${input.code}`,
+    html: wrapHtml(content, `Vous transportez un colis pour ${senderMid} : convenez du lieu de remise sur le chat Jibly`),
+    text: `${hello}\n\n${title}.\n\nVous transportez un colis pour ${senderMid} sur le trajet ${route}.\n\n${chatLine}\nOuvrir le chat : ${url}\n\nVotre code de remise : ${input.code}\nDonnez-le ${toSender} au moment où le colis vous est remis.\n\nÀ l’arrivée, la personne qui réceptionne le colis vous donne un second code : le code de livraison. Saisissez-le dans l’application pour débloquer votre paiement.\n\n— L’équipe Jibly`,
   };
 }
 

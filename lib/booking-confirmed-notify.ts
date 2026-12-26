@@ -74,6 +74,7 @@ export async function notifyOfferPaid(bookingId: string): Promise<void> {
             travelerReceives: travelerNetFromTotal(b.proposed_price, b.created_at),
             code: b.pickup_code,
             bookingId: b.id,
+            offerAccepted: true,
           });
         }),
       ],
